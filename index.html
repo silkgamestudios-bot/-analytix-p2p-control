@@ -13,19 +13,19 @@ small{display:block;color:#91a8c2;font-size:11px}.out{margin-top:12px;border:1px
 .row{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}.li{border-bottom:1px solid #1a3551;padding:10px 0}.up{color:var(--green)}.dn{color:var(--red)}
 #chart{height:320px}.tf .on,.tabs .on{background:#124c7b;border-color:#258ed4;color:#fff}.tabs button{flex:1;white-space:nowrap}
 .money{display:flex;gap:10px;margin-bottom:14px}.money label{flex:1;margin:0}.money label:first-child{flex:2}.money select{border-color:#bd8b28;font-weight:700}
-@media(max-width:600px){.g{grid-template-columns:1fr}.tabs button{padding:9px 8px;font-size:13px}.brand small{display:none}.hero:after{display:none}}.metric label{margin-top:0}.metric strong small{font-weight:400;letter-spacing:0}</style></head><body>
+@media(max-width:600px){.g{grid-template-columns:1fr}.tabs button{padding:9px 8px;font-size:13px}.brand small{display:none}.hero:after{display:none}}.metric label{margin-top:0}.metric strong small{font-weight:400;letter-spacing:0}.cw{position:relative}#chart{height:300px}.vacio{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#0d203a;z-index:10}.vacio[hidden]{display:none}.vacio button{background:linear-gradient(135deg,#f3c54e,#b77b18);color:#142039;border:0}</style></head><body>
 <main class="app">
 <header class="top"><div class="brand"><img src="icons/icon-192.png" alt="Logo Analytix"><div><strong>ANALYTIX <span class="gold-text">P2P CONTROL</span></strong><small>FINANCIAL INTELLIGENCE &amp; TRADING ANALYTICS</small></div></div><button class="btn" id="inst" hidden>Instalar app</button></header>
-<div class="hero"><div class="eyebrow">TU CENTRO DE OPERACIONES <span class="a"></span> / <span class="f"></span></div><h1>Analiza. Controla. Crece.</h1><p>Registra compras y ventas, mide márgenes y sigue el crecimiento de tu capital.</p></div>
 <div class="money"><label>Tu moneda local<select id="fiat"></select></label><label>Cripto<select id="coin"></select></label></div>
 <nav class="tabs"><button data-t="home" class="on">Inicio</button><button data-t="buy">Comprar</button><button data-t="sell">Vender</button><button data-t="hist">Historial</button><button data-t="more">Más</button></nav>
 <section id="home" class="on">
-<div class="cards" id="cards"></div>
+<div class="panel"><div class="row"><h2>Tu mercado <span class="a"></span>/<span class="f"></span></h2><span class="tf"><button data-tf="3600">1H</button> <button data-tf="14400">4H</button> <button data-tf="86400" class="on">1D</button></span></div>
+<div class="cw"><div id="chart"></div><div id="empty" class="vacio"><p>Aquí verás tu mercado.<br>Empieza registrando tu primera compra.</p><button id="first">Registrar compra</button></div></div><div id="leg"></div><small>Velas: primer, máximo, mínimo y último precio de tus operaciones. Flecha C = compraste, V = vendiste. Toca una vela para ver las horas.</small></div>
 <div class="panel"><h2>¿A cuánto vendo?</h2><div class="g">
 <label>Hoy puedo vender a<input id="mSell" type="number" step="any"><small>Precio del mercado en <span class="f"></span></small></label>
 <label>Hoy puedo comprar a<input id="mBuy" type="number" step="any"><small>Para saber si conviene recomprar</small></label></div><div id="calc"></div></div>
-<div class="panel"><div class="row"><h2>Tu mercado</h2><span class="tf"><button data-tf="3600">1H</button> <button data-tf="14400">4H</button> <button data-tf="86400" class="on">1D</button></span></div>
-<div id="chart"></div><div id="leg"></div><small>Velas: primer, máximo, mínimo y último precio de tus operaciones. Flecha C = compraste, V = vendiste. Toca una vela para ver las horas.</small></div>
+<div class="cards" id="cards"></div>
+
 </section>
 <section id="buy"><div class="panel"><h2 id="bTitle">Registrar compra</h2>
 <label>Escribir en<select id="bMode"><option value="f">Dinero pagado (moneda local)</option><option value="a">Cantidad de cripto</option></select></label>
@@ -145,7 +145,7 @@ function render(){
   $('sLot').innerHTML='<option value="FIFO">Automático</option>'+open(edit?.id).map(l=>`<option value="${l.id}">${l.id}: ${qf(rem(l,edit?.id))} a ${fmt(l.price)}</option>`).join('');
   if([...$('sLot').options].some(o=>o.value===sel))$('sLot').value=sel;
   $('list').innerHTML=ops().reverse().map(x=>`<div class="li row"><div><b class="${x.buy?'up':'dn'}">${x.buy?'Compra':'Venta'}</b> ${when(x.t)}${x.edited?' (editado)':''}<br>${money(x.amt)}, ${qf(x.qty)} a ${fmt(x.price)}${x.buy?'':`<br>Ganancia ${money(profit(x))}`}<small>${esc(x.note)}</small></div><div><button data-e="${x.id}">Editar</button> <button data-d="${x.id}">Borrar</button></div></div>`).join('')||'<small>Sin operaciones todavía.</small>';
-  calc();analysis();preview();draw();
+  calc();analysis();preview();draw();$('empty').hidden=ops().length>0;
 }
 function tab(t){Q('section').forEach(s=>s.classList.toggle('on',s.id===t));Q('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));scrollTo(0,0)}
 function clear(){if(edit){$('bMode').value=$('sMode').value='f';$('sLot').value='FIFO'}edit=null;['bAmt','bPrice','bFee','bNote','sAmt','sPrice','sFee','sFeeQ','sNote'].forEach(i=>$(i).value='');$('bTitle').textContent='Registrar compra';$('sTitle').textContent='Registrar venta'}
@@ -210,6 +210,7 @@ for(const id of['fiat','coin'])$(id).onchange=e=>{let v=e.target.value;if(v==='+
 let dp;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('inst').hidden=false});$('inst').onclick=()=>{dp.prompt();$('inst').hidden=true};
 addEventListener('storage',e=>{if(e.key==='ax2_'+P){load();render()}});
 navigator.storage?.persist?.();
+$('first').onclick=()=>document.querySelector('[data-t=buy]').click();
 pairList();load();render();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></body></html>
