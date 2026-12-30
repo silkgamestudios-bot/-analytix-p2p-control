@@ -1,26 +1,33 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07152b">
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0e11">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"><title>ANALYTIX P2P CONTROL</title>
 <style>
-:root{--bg:#071326;--panel:#0d203b;--panel2:#102947;--line:#1d4165;--blue:#28a9ff;--gold:#f4bf43;--green:#28cf91;--red:#ff667d;--muted:#9db2ca;--white:#f5f8fc}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% -10%,#143b68 0,transparent 34%),var(--bg);color:var(--white);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}button,input,select{font:inherit}button{cursor:pointer}.app{max-width:1120px;margin:auto;padding:18px 16px 48px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.brand{display:flex;align-items:center;gap:12px}.brand img{width:54px;height:54px;object-fit:cover;border-radius:14px;border:1px solid #bd8b28}.brand strong{display:block;font-size:17px;letter-spacing:.8px}.brand small{color:var(--muted);font-size:10px;letter-spacing:1.5px}.top-actions{display:flex;gap:8px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:#102743;color:var(--white);padding:10px 13px;border-radius:11px;font-weight:650}.btn.primary{background:linear-gradient(135deg,#087ac8,#1254a0);border-color:#258ed4}.btn.gold{background:linear-gradient(135deg,#f3c54e,#b77b18);color:#142039;border:0}.btn.danger{color:#ff9cac}.hero{background:linear-gradient(120deg,#102c4e,#0b1b34 72%);border:1px solid #24537d;border-radius:19px;padding:20px;margin-bottom:16px;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:190px;height:190px;border:1px solid #226ba3;border-radius:50%;right:-70px;top:-90px;box-shadow:0 0 0 22px #0c3150,0 0 0 45px #0b2844}.eyebrow{color:#75caff;font-size:11px;letter-spacing:1.7px;font-weight:800}.hero h1{font-size:clamp(22px,4vw,32px);margin:5px 0}.hero p{color:#b5c8dc;margin:0;max-width:650px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}.metric{background:linear-gradient(145deg,#102845,#0b1b32);border:1px solid var(--line);border-radius:15px;padding:15px;min-width:0}.metric label{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}.metric strong{font-size:clamp(18px,2.8vw,25px);letter-spacing:-.5px;overflow-wrap:anywhere}.metric small{display:block;color:#91a8c2;margin-top:5px;font-size:11px}.green{color:var(--green)}.gold-text{color:var(--gold)}.tabs{display:flex;gap:7px;overflow:auto;padding:2px 0 12px;margin:0 0 8px}.tab{white-space:nowrap;border:1px solid var(--line);border-radius:10px;padding:9px 13px;background:#0c1d34;color:#b5c8dc}.tab.active{background:#124c7b;border-color:#258ed4;color:white}.section{display:none}.section.active{display:block}.panel{background:linear-gradient(145deg,#0d203a,#0a192e);border:1px solid var(--line);border-radius:16px;padding:17px;margin-bottom:14px}.panel h2{font-size:17px;margin:0 0 13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field label{display:block;color:#a9bdd2;font-size:12px;margin:0 0 5px}.field input,.field select{width:100%;background:#07162a;color:white;border:1px solid #244766;border-radius:10px;padding:11px;outline:none}.field input:focus,.field select:focus{border-color:var(--blue)}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}.hint{color:#91a8c2;font-size:12px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #1a3551;font-size:13px}th{color:#8eabc7;font-size:11px;text-transform:uppercase;letter-spacing:.7px}td strong{font-weight:700}.pill{display:inline-block;padding:3px 8px;border-radius:20px;background:#163b5a;color:#8fd4ff;font-size:11px}.empty{color:#91a8c2;text-align:center;padding:22px}.split{display:flex;justify-content:space-between;gap:12px;align-items:center}.notice{border:1px solid #285a78;background:#0b2a40;color:#b9e5ff;padding:11px;border-radius:11px;font-size:12px;margin-top:12px}.footer{text-align:center;color:#6f89a5;font-size:11px;padding:20px 0}.hidden{display:none!important}.mini{font-size:11px;color:#9db2ca}.statline{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #19344f}.statline:last-child{border:0}@media(max-width:760px){.cards{grid-template-columns:repeat(2,1fr)}.app{padding:12px 11px 35px}.brand img{width:46px;height:46px}.top{align-items:flex-start}.top-actions .btn{padding:8px 10px;font-size:12px}.grid{grid-template-columns:1fr}.hero{padding:17px}.metric{padding:12px}}@media(min-width:761px){.two-col{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}}
+:root{--bg:#0b0e11;--panel:#181a20;--panel2:#1e2329;--line:#2b3139;--blue:#f0b90b;--gold:#f0b90b;--green:#0ecb81;--red:#f6465d;--muted:#848e9c;--white:#eaecef}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% -10%,#0b0e11 0,transparent 34%),var(--bg);color:var(--white);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}button,input,select{font:inherit}button{cursor:pointer}.app{max-width:1120px;margin:auto;padding:18px 16px 48px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.brand{display:flex;align-items:center;gap:12px}.brand img{width:54px;height:54px;object-fit:cover;border-radius:14px;border:1px solid #f0b90b}.brand strong{display:block;font-size:17px;letter-spacing:.8px}.brand small{color:var(--muted);font-size:10px;letter-spacing:1.5px}.top-actions{display:flex;gap:8px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:#2b3139;color:var(--white);padding:10px 13px;border-radius:11px;font-weight:650}.btn.primary{background:linear-gradient(135deg,#f0b90b,#f0b90b);border-color:#f0b90b}.btn.gold{background:linear-gradient(135deg,#f0b90b,#f0b90b);color:#181a20;border:0}.btn.danger{color:#f6465d}.hero{background:linear-gradient(120deg,#1e2329,#181a20 72%);border:1px solid #2b3139;border-radius:19px;padding:20px;margin-bottom:16px;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:190px;height:190px;border:1px solid #226ba3;border-radius:50%;right:-70px;top:-90px;box-shadow:0 0 0 22px #0c3150,0 0 0 45px #0b2844}.eyebrow{color:#f0b90b;font-size:11px;letter-spacing:1.7px;font-weight:800}.hero h1{font-size:clamp(22px,4vw,32px);margin:5px 0}.hero p{color:#b7bdc6;margin:0;max-width:650px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}.metric{background:linear-gradient(145deg,#1e2329,#181a20);border:1px solid var(--line);border-radius:15px;padding:15px;min-width:0}.metric label{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}.metric strong{font-size:clamp(18px,2.8vw,25px);letter-spacing:-.5px;overflow-wrap:anywhere}.metric small{display:block;color:#848e9c;margin-top:5px;font-size:11px}.green{color:var(--green)}.gold-text{color:var(--gold)}.tabs{display:flex;gap:7px;overflow:auto;padding:2px 0 12px;margin:0 0 8px}.tab{white-space:nowrap;border:1px solid var(--line);border-radius:10px;padding:9px 13px;background:#1e2329;color:#b7bdc6}.tab.active{background:#2b3139;border-color:#f0b90b;color:white}.section{display:none}.section.active{display:block}.panel{background:linear-gradient(145deg,#181a20,#181a20);border:1px solid var(--line);border-radius:16px;padding:17px;margin-bottom:14px}.panel h2{font-size:17px;margin:0 0 13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field label{display:block;color:#b7bdc6;font-size:12px;margin:0 0 5px}.field input,.field select{width:100%;background:#1e2329;color:white;border:1px solid #474d57;border-radius:10px;padding:11px;outline:none}.field input:focus,.field select:focus{border-color:var(--blue)}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}.hint{color:#848e9c;font-size:12px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #2b3139;font-size:13px}th{color:#848e9c;font-size:11px;text-transform:uppercase;letter-spacing:.7px}td strong{font-weight:700}.pill{display:inline-block;padding:3px 8px;border-radius:20px;background:#2b3139;color:#f0b90b;font-size:11px}.empty{color:#848e9c;text-align:center;padding:22px}.split{display:flex;justify-content:space-between;gap:12px;align-items:center}.notice{border:1px solid #2b3139;background:#1e2329;color:#eaecef;padding:11px;border-radius:11px;font-size:12px;margin-top:12px}.footer{text-align:center;color:#848e9c;font-size:11px;padding:20px 0}.hidden{display:none!important}.mini{font-size:11px;color:#848e9c}.statline{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #2b3139}.statline:last-child{border:0}@media(max-width:760px){.cards{grid-template-columns:repeat(2,1fr)}.app{padding:12px 11px 35px}.brand img{width:46px;height:46px}.top{align-items:flex-start}.top-actions .btn{padding:8px 10px;font-size:12px}.grid{grid-template-columns:1fr}.hero{padding:17px}.metric{padding:12px}}@media(min-width:761px){.two-col{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}}
 
-input,select{background:#07162a;color:#fff;border:1px solid #244766;border-radius:10px;padding:11px}
-button{color:#f5f8fc;background:#102743;border:1px solid var(--line);border-radius:11px;padding:10px 13px;font-weight:650}
+input,select{background:#1e2329;color:#fff;border:1px solid #474d57;border-radius:10px;padding:11px}
+button{color:#eaecef;background:#2b3139;border:1px solid var(--line);border-radius:11px;padding:10px 13px;font-weight:650}
 section{display:none}section.on{display:block}h2{font-size:17px;margin:0 0 13px}
-.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;margin-top:10px;color:#a9bdd2;font-size:13px}label input,label select{width:100%;display:block;margin-top:4px}
-small{display:block;color:#91a8c2;font-size:11px}.out{margin-top:12px;border:1px solid #285a78;background:#0b2a40;color:#b9e5ff;padding:11px;border-radius:11px}
-.go{width:100%;margin-top:13px;background:linear-gradient(135deg,#087ac8,#1254a0);border-color:#258ed4}#bSave,#sSave{background:linear-gradient(135deg,#f3c54e,#b77b18);color:#142039;border:0}
-.row{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}.li{border-bottom:1px solid #1a3551;padding:10px 0}.up{color:var(--green)}.dn{color:var(--red)}
-#chart{height:320px}.tf .on,.tabs .on{background:#124c7b;border-color:#258ed4;color:#fff}.tabs button{flex:1;white-space:nowrap}
-.money{display:flex;gap:10px;margin-bottom:14px}.money label{flex:1;margin:0}.money label:first-child{flex:2}.money select{border-color:#bd8b28;font-weight:700}
-@media(max-width:600px){.g{grid-template-columns:1fr}.tabs button{padding:9px 8px;font-size:13px}.brand small{display:none}.hero:after{display:none}}.metric label{margin-top:0}.metric strong small{font-weight:400;letter-spacing:0}.cw{position:relative}#chart{height:300px}.vacio{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#0d203a;z-index:10}.vacio[hidden]{display:none}.vacio button{background:linear-gradient(135deg,#f3c54e,#b77b18);color:#142039;border:0}</style></head><body>
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;margin-top:10px;color:#b7bdc6;font-size:13px}label input,label select{width:100%;display:block;margin-top:4px}
+small{display:block;color:#848e9c;font-size:11px}.out{margin-top:12px;border:1px solid #2b3139;background:#1e2329;color:#eaecef;padding:11px;border-radius:11px}
+.go{width:100%;margin-top:13px;background:linear-gradient(135deg,#f0b90b,#f0b90b);border-color:#f0b90b}#bSave,#sSave{background:linear-gradient(135deg,#f0b90b,#f0b90b);color:#181a20;border:0}
+.row{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}.li{border-bottom:1px solid #2b3139;padding:10px 0}.up{color:var(--green)}.dn{color:var(--red)}
+#chart{height:320px}.tf .on,.tabs .on{background:#2b3139;border-color:#f0b90b;color:#fff}.tabs button{flex:1;white-space:nowrap}
+.money{display:flex;gap:10px;margin-bottom:14px}.money label{flex:1;margin:0}.money label:first-child{flex:2}.money select{border-color:#f0b90b;font-weight:700}
+@media(max-width:600px){.g{grid-template-columns:1fr}.tabs button{padding:9px 8px;font-size:13px}.brand small{display:none}.hero:after{display:none}}.metric label{margin-top:0}.metric strong small{font-weight:400;letter-spacing:0}.cw{position:relative}#chart{height:300px}.vacio{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#181a20;z-index:10}.vacio[hidden]{display:none}.vacio button{background:linear-gradient(135deg,#f0b90b,#f0b90b);color:#181a20;border:0}</style><style>body{background:#0b0e11;font-variant-numeric:tabular-nums}
+.btn.gold,.vacio button,.go{background:#f0b90b;color:#181a20;border:0}
+#bSave{background:#0ecb81;color:#0b0e11;border:0}#sSave{background:#f6465d;color:#0b0e11;border:0}
+.tabs .on,.tf .on{background:#2b3139;border-color:#f0b90b;color:#f0b90b}
+.panel,.metric{background:#181a20}
+@media(max-width:600px){nav.tabs{position:fixed;left:0;right:0;bottom:0;margin:0;gap:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));background:#181a20;border-top:1px solid #2b3139;z-index:50}
+nav.tabs button,nav.tabs button.on{background:none;border:0;color:#848e9c}nav.tabs button.on{color:#f0b90b}nav.tabs button{padding:9px 2px;font-size:12px}
+.app{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}}</style></head><body>
 <main class="app">
 <header class="top"><div class="brand"><img src="icons/icon-192.png" alt="Logo Analytix"><div><strong>ANALYTIX <span class="gold-text">P2P CONTROL</span></strong><small>FINANCIAL INTELLIGENCE &amp; TRADING ANALYTICS</small></div></div><button class="btn" id="inst" hidden>Instalar app</button></header>
 <div class="money"><label>Tu moneda local<select id="fiat"></select></label><label>Cripto<select id="coin"></select></label></div>
 <nav class="tabs"><button data-t="home" class="on">Inicio</button><button data-t="buy">Comprar</button><button data-t="sell">Vender</button><button data-t="hist">Historial</button><button data-t="more">Más</button></nav>
 <section id="home" class="on">
 <div class="panel"><div class="row"><h2>Tu mercado <span class="a"></span>/<span class="f"></span></h2><span class="tf"><button data-tf="3600">1H</button> <button data-tf="14400">4H</button> <button data-tf="86400" class="on">1D</button></span></div>
-<div class="cw"><div id="chart"></div><div id="empty" class="vacio"><p>Aquí verás tu mercado.<br>Empieza registrando tu primera compra.</p><button id="first">Registrar compra</button></div></div><div id="leg"></div><small>Velas: primer, máximo, mínimo y último precio de tus operaciones. Flecha C = compraste, V = vendiste. Toca una vela para ver las horas.</small></div>
+<div class="cw"><div id="chart"></div><div id="empty" class="vacio"><p>Aquí verás el mercado<br>cuando Binance responda.</p><button id="first">Registrar compra</button></div></div><div id="leg"></div><small>Verde: a cuánto compras. Rojo: a cuánto vendes. Los números marcan picos y bajas; C y V son tus operaciones.</small></div>
 <div class="panel"><h2>¿A cuánto vendo?</h2><div class="g">
 <label>Hoy puedo vender a<input id="mSell" type="number" step="any"><small>Precio del mercado en <span class="f"></span></small></label>
 <label>Hoy puedo comprar a<input id="mBuy" type="number" step="any"><small>Para saber si conviene recomprar</small></label></div><div id="calc"></div></div>
@@ -112,22 +119,7 @@ function calc(){
 }
 const ops=()=>[...B.lots.map(l=>({...l,buy:1,amt:l.qty*l.price})),...B.sales].sort((a,b)=>new Date(a.t)-new Date(b.t));
 function legend(k){const o=buckets.get(k)||[...buckets.values()].pop()||[];$('leg').innerHTML=o.map(x=>`<div class="li"><b class="${x.buy?'up':'dn'}">${x.buy?'Compra':'Venta'}</b> ${when(x.t)}: ${money(x.amt)} a ${fmt(x.price)}</div>`).join('')}
-function draw(){
-  const L=window.LightweightCharts;if(!L)return;
-  if(!chart){
-    chart=L.createChart($('chart'),{autoSize:true,layout:{background:{color:'#0d203a'},textColor:'#9db2ca'},grid:{vertLines:{color:'#163150'},horzLines:{color:'#163150'}},timeScale:{timeVisible:true}});
-    cs=chart.addCandlestickSeries({upColor:'#28cf91',downColor:'#ff667d',wickUpColor:'#28cf91',wickDownColor:'#ff667d',borderVisible:false});
-    vs=chart.addHistogramSeries({priceScaleId:'',color:'#28a9ff55',priceFormat:{type:'volume'}});vs.priceScale().applyOptions({scaleMargins:{top:.82,bottom:0}});
-    chart.priceScale('right').applyOptions({scaleMargins:{top:.18,bottom:.32}});
-    chart.subscribeCrosshairMove(p=>p.time&&legend(p.time));
-  }
-  buckets=new Map();
-  for(const o of ops()){const d=new Date(o.t),k=Math.floor((d/1000-d.getTimezoneOffset()*60)/tf)*tf;buckets.has(k)?buckets.get(k).push(o):buckets.set(k,[o])}
-  const c=[],v=[],m=[];
-  for(const[time,o]of buckets){const p=o.map(x=>x.price);c.push({time,open:p[0],high:Math.max(...p),low:Math.min(...p),close:p.at(-1)});v.push({time,value:o.reduce((t,x)=>t+x.amt,0)});
-    for(const buy of[1,0]){const s=o.filter(x=>!!x.buy===!!buy).reduce((t,x)=>t+x.amt,0);if(s)m.push({time,position:buy?'belowBar':'aboveBar',shape:buy?'arrowUp':'arrowDown',color:buy?'#28cf91':'#f4bf43',text:(buy?'C ':'V ')+Math.round(s).toLocaleString('en-US')})}}
-  cs.setData(c);vs.setData(v);cs.setMarkers(m);chart.timeScale().fitContent();legend();
-}
+function draw(){}
 const since=d=>{const s=new Date();s.setHours(0,0,0,0);s.setDate(s.getDate()-d+1);return B.sales.filter(x=>new Date(x.t)>=s)};
 const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0),margin=a=>{const c=sum(a,cost);return c?sum(a,profit)/c*100:0};
 function analysis(){
@@ -145,7 +137,7 @@ function render(){
   $('sLot').innerHTML='<option value="FIFO">Automático</option>'+open(edit?.id).map(l=>`<option value="${l.id}">${l.id}: ${qf(rem(l,edit?.id))} a ${fmt(l.price)}</option>`).join('');
   if([...$('sLot').options].some(o=>o.value===sel))$('sLot').value=sel;
   $('list').innerHTML=ops().reverse().map(x=>`<div class="li row"><div><b class="${x.buy?'up':'dn'}">${x.buy?'Compra':'Venta'}</b> ${when(x.t)}${x.edited?' (editado)':''}<br>${money(x.amt)}, ${qf(x.qty)} a ${fmt(x.price)}${x.buy?'':`<br>Ganancia ${money(profit(x))}`}<small>${esc(x.note)}</small></div><div><button data-e="${x.id}">Editar</button> <button data-d="${x.id}">Borrar</button></div></div>`).join('')||'<small>Sin operaciones todavía.</small>';
-  calc();analysis();preview();draw();$('empty').hidden=ops().length>0;
+  calc();analysis();preview();draw();
 }
 function tab(t){Q('section').forEach(s=>s.classList.toggle('on',s.id===t));Q('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));scrollTo(0,0)}
 function clear(){if(edit){$('bMode').value=$('sMode').value='f';$('sLot').value='FIFO'}edit=null;['bAmt','bPrice','bFee','bNote','sAmt','sPrice','sFee','sFeeQ','sNote'].forEach(i=>$(i).value='');$('bTitle').textContent='Registrar compra';$('sTitle').textContent='Registrar venta'}
@@ -191,12 +183,12 @@ $('csv').onclick=()=>{
 };
 $('img').onclick=()=>{
   const d=+$('rPer').value,a=since(d),hide=$('rHide').checked,c=document.createElement('canvas');c.width=1080;c.height=1920;const g=c.getContext('2d');
-  g.fillStyle='#071326';g.fillRect(0,0,1080,1920);g.textAlign='center';
-  const put=(t,y,s,col='#f5f8fc')=>{g.fillStyle=col;g.font=`700 ${s}px system-ui,sans-serif`;g.fillText(t,540,y,1000)};
-  put('ANALYTIX P2P',260,80,'#f4bf43');put(`${P}, ${d===1?'hoy':'últimos '+d+' días'}`,360,46,'#9db2ca');
-  put(fmt(margin(a))+'%',800,220,margin(a)<0?'#ff667d':'#28cf91');put('margen sobre lo vendido',900,46);put(a.length+' ventas',1100,70);
-  if(!hide){put('Ganancia '+money(sum(a,profit)),1300,66);put('Vendido '+money(sum(a,x=>x.amt)),1420,54,'#9db2ca')}
-  put(new Date().toLocaleDateString('es-DO'),1760,40,'#9db2ca');
+  g.fillStyle='#0b0e11';g.fillRect(0,0,1080,1920);g.textAlign='center';
+  const put=(t,y,s,col='#eaecef')=>{g.fillStyle=col;g.font=`700 ${s}px system-ui,sans-serif`;g.fillText(t,540,y,1000)};
+  put('ANALYTIX P2P',260,80,'#f0b90b');put(`${P}, ${d===1?'hoy':'últimos '+d+' días'}`,360,46,'#848e9c');
+  put(fmt(margin(a))+'%',800,220,margin(a)<0?'#f6465d':'#0ecb81');put('margen sobre lo vendido',900,46);put(a.length+' ventas',1100,70);
+  if(!hide){put('Ganancia '+money(sum(a,profit)),1300,66);put('Vendido '+money(sum(a,x=>x.amt)),1420,54,'#848e9c')}
+  put(new Date().toLocaleDateString('es-DO'),1760,40,'#848e9c');
   c.toBlob(async b=>{const f=new File([b],'analytix-estado.png',{type:'image/png'});if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')dl(f.name,b)}}else dl(f.name,b)});
 };
 const FIAT={DOP:'Peso dominicano',USD:'Dólar estadounidense',EUR:'Euro',COP:'Peso colombiano',VES:'Bolívar venezolano',MXN:'Peso mexicano',ARS:'Peso argentino',PEN:'Sol peruano',CLP:'Peso chileno',BRL:'Real brasileño',BOB:'Boliviano',PYG:'Guaraní',UYU:'Peso uruguayo',CRC:'Colón costarricense',GTQ:'Quetzal',HNL:'Lempira',NIO:'Córdoba'};
@@ -213,4 +205,76 @@ navigator.storage?.persist?.();
 $('first').onclick=()=>document.querySelector('[data-t=buy]').click();
 pairList();load();render();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-</script></body></html>
+</script><script>
+(()=>{
+$('home').insertAdjacentHTML('afterbegin','<div class="panel"><div class="row"><h2>Binance P2P ahora</h2><button id="pRef">Actualizar</button></div><label style="margin:0 0 10px">Cómo opero<select id="pMode"><option value="t">Acepto anuncios de otros</option><option value="m">Publico mis anuncios</option></select></label><div class="row"><div>Vendes a<b id="pSell" class="dn" style="display:block;font-size:26px">—</b></div><div>Compras a<b id="pBuy" class="up" style="display:block;font-size:26px">—</b></div></div><small id="pInfo">Consultando…</small></div>');
+let manual=false,saved;
+$('pMode').value=localStorage.ax_mode==='m'?'m':'t';
+for(const i of['mSell','mBuy'])$(i).addEventListener('input',()=>manual=true);
+async function p2p(){
+  const pair=P;
+  try{
+    const res=await fetch(`./api/p2p?asset=${A}&fiat=${F}`,{cache:'no-store'}),d=await res.json().catch(()=>({error:'falta actualizar server.js'}));
+    if(pair!==P)return;
+    if(!d.ok)throw Error(d.error);
+    const m=$('pMode').value==='m',sell=m?d.buy:d.sell,buy=m?d.sell:d.buy;
+    $('pSell').textContent=fmt(sell);$('pBuy').textContent=fmt(buy);
+    $('pInfo').textContent=`${pair}: precio medio de los 5 mejores anuncios a las ${new Date(d.at).toLocaleTimeString('es-DO')}`;
+    keep([[Date.parse(d.at),d.sell,d.buy,d.sv,d.bv]]);draw();drawM();
+    if(!manual){$('mSell').value=sell;$('mBuy').value=buy;B.market={sell,buy};calc()}
+  }catch(e){
+    if(pair!==P)return;
+    $('pSell').textContent=$('pBuy').textContent='—';
+    $('pInfo').textContent=`Sin precio de Binance (${e.message}). Puedes escribirlo en "¿A cuánto vendo?".`;
+  }
+}
+const again=()=>{manual=false;p2p()};
+$('pRef').onclick=again;
+$('pMode').onchange=()=>{localStorage.ax_mode=$('pMode').value;again()};
+const change=usePair;usePair=p=>{change(p);sync();$('pSell').textContent=$('pBuy').textContent='—';again()};
+setInterval(()=>{if(!document.hidden)p2p()},60000);
+const rows=()=>{try{return JSON.parse(localStorage.getItem('ax_hist_'+P))||[]}catch{return[]}};
+function keep(add){const m=new Map();for(const r of[...rows(),...add])m.set(Math.floor(r[0]/3e5),r);try{localStorage.setItem('ax_hist_'+P,JSON.stringify([...m.values()].sort((a,b)=>a[0]-b[0]).slice(-8640)))}catch{}}
+async function sync(){const pair=P;try{const d=await(await fetch(`./api/history?asset=${A}&fiat=${F}&since=${rows().at(-1)?.[0]||0}`,{cache:'no-store'})).json();if(pair===P&&d.ok){saved=d.saved;keep(d.rows);draw();drawM()}}catch{}}
+document.querySelector('[data-t=hist]').insertAdjacentHTML('beforebegin','<button data-t="mkt">Mercado</button>');
+$('more').insertAdjacentHTML('beforebegin','<section id="mkt"><div class="panel"><h2>Mercado P2P</h2><div class="row"><span class="up">● Compras a</span><span class="dn">● Vendes a</span></div><select id="mType"><option value="w">Ondas</option><option value="b">Velas de compra</option><option value="s">Velas de venta</option></select><div id="mc" style="height:300px"></div><small id="mNote"></small></div><div class="panel"><h2>Tus operaciones contra el mercado</h2><div id="mCmp"></div></div><div class="panel"><h2>Últimas 24 horas</h2><div id="mStats"></div></div></section>');
+const charts={};
+function peaks(v){const w=Math.max(3,Math.floor(v.length/10)),out=[];if(Math.max(...v)===Math.min(...v))return out;
+  for(const d of[1,-1]){const got=[];for(const i of v.map((_,i)=>i).sort((a,b)=>d*(v[b]-v[a]))){if(got.length>=2)break;if(i>1&&i<v.length-2&&got.every(x=>Math.abs(i-x)>w)&&v.slice(Math.max(0,i-w),i+w+1).every(x=>d*x<=d*v[i]))got.push(i)}out.push(...got.map(i=>({i,d})))}
+  return out}
+const side=()=>{const m=$('pMode').value==='m';return[r=>m?r[1]:r[2],r=>m?r[2]:r[1]]},T=t=>Math.floor(t/1000-new Date(t).getTimezoneOffset()*60);
+function match(h){const[buyAt,sellAt]=side(),near=[];
+  for(const o of[...B.lots.map(x=>({...x,buy:1})),...B.sales]){const t=Date.parse(o.t);let r;for(const x of h)if(Math.abs(x[0]-t)<=18e5&&(!r||Math.abs(x[0]-t)<Math.abs(r[0]-t)))r=x;if(r){const ref=o.buy?buyAt(r):sellAt(r);near.push({...o,r,ref,adv:o.buy?ref-o.price:o.price-ref})}}
+  return near.sort((a,b)=>a.r[0]-b.r[0])}
+function paint(id,h,type,view){
+  let g=charts[id];
+  if(!g){const c=LightweightCharts.createChart($(id),{autoSize:true,layout:{background:{color:'#181a20'},textColor:'#848e9c'},grid:{vertLines:{color:'#23282f'},horzLines:{color:'#23282f'}},timeScale:{timeVisible:true}});
+    g=charts[id]={c,b:c.addLineSeries({color:'#0ecb81',lineWidth:2}),s:c.addLineSeries({color:'#f6465d',lineWidth:2}),k:c.addCandlestickSeries({upColor:'#0ecb81',downColor:'#f6465d',wickUpColor:'#0ecb81',wickDownColor:'#f6465d',borderVisible:false})}}
+  const[buyAt,sellAt]=side(),near=match(h),wave=type==='w',byTime=a=>a.sort((x,y)=>x.time-y.time),mark=(time,up,text,color)=>({time,position:up?'aboveBar':'belowBar',shape:'circle',size:.5,color,text});
+  const line=(series,f,color,buy)=>{const v=wave?h.map(f):[];series.setData(v.map((value,i)=>({time:T(h[i][0]),value})));
+    series.setMarkers(wave?byTime([...peaks(v).map(p=>mark(T(h[p.i][0]),p.d>0,fmt(v[p.i]),color)),...near.filter(o=>!!o.buy===buy).map(o=>({time:T(o.r[0]),position:buy?'belowBar':'aboveBar',shape:buy?'arrowUp':'arrowDown',color,text:(buy?'C ':'V ')+fmt(o.price)}))]):[])};
+  line(g.b,buyAt,'#0ecb81',true);line(g.s,sellAt,'#f6465d',false);
+  const bars=new Map(),step=h.length&&h.at(-1)[0]-h[0][0]<864e5?9e5:36e5;
+  if(!wave)for(const r of h){const time=T(Math.floor(r[0]/step)*step),p=(type==='b'?buyAt:sellAt)(r),x=bars.get(time);if(x){x.high=Math.max(x.high,p);x.low=Math.min(x.low,p);x.close=p}else bars.set(time,{time,open:p,high:p,low:p,close:p})}
+  const k=[...bars.values()];g.k.setData(k);
+  const hi=k.reduce((a,x)=>!a||x.high>a.high?x:a,null),lo=k.reduce((a,x)=>!a||x.low<a.low?x:a,null);
+  g.k.setMarkers(k.length?byTime([mark(hi.time,true,fmt(hi.high),'#eaecef'),mark(lo.time,false,fmt(lo.low),'#eaecef')]):[]);
+  const n=wave?h.length:k.length;if(n&&g.view!==view){g.c.timeScale().setVisibleLogicalRange({from:-1,to:n*1.15+2});g.view=view}
+}
+draw=()=>{if(!$('home').classList.contains('on'))return;const h=rows().filter(r=>Date.now()-r[0]<=tf*1000);$('empty').hidden=h.length>1;paint('chart',h,'w',P+tf)};
+function drawM(){
+  if(!$('mkt').classList.contains('on'))return;
+  const h=rows(),m=$('pMode').value==='m',buyAt=r=>m?r[1]:r[2],sellAt=r=>m?r[2]:r[1],T=t=>Math.floor(t/1000-new Date(t).getTimezoneOffset()*60);
+  const near=match(h),type=$('mType').value;paint('mc',h,type,P+type);
+  const extra=near.reduce((t,o)=>t+o.adv*o.qty,0);
+  $('mCmp').innerHTML=near.length?`<div class="out">Frente al mercado: <b class="${extra>=0?'up':'dn'}">${money(Math.abs(extra))} ${extra>=0?'a tu favor':'en contra'}</b></div>`+near.reverse().map(o=>`<div class="li"><b class="${o.buy?'up':'dn'}">${o.buy?'Compra':'Venta'}</b> ${when(o.t)}<br>Tú ${fmt(o.price)}, mercado ${fmt(o.ref)}: <b class="${o.adv>=0?'up':'dn'}">${o.adv>=0?'mejor':'peor'} por ${fmt(Math.abs(o.adv))}</b></div>`).join(''):'<small>Aquí saldrán las compras y ventas que registres mientras haya precios guardados.</small>';
+  const day=h.filter(r=>Date.now()-r[0]<864e5),line=(n,f)=>{const v=day.map(f);return`<div class="li"><b>${n}</b>: mín ${fmt(Math.min(...v))}, medio ${fmt(v.reduce((a,b)=>a+b,0)/v.length)}, máx ${fmt(Math.max(...v))}</div>`},z=day.at(-1);
+  $('mStats').innerHTML=z?line('Compras a',buyAt)+line('Vendes a',sellAt)+`<div class="li">En los 5 mejores anuncios: ${fmt(z[4],0)} ${A} en venta y compradores para ${fmt(z[3],0)} ${A}</div>`:'<small>Sin precios todavía.</small>';
+  $('mNote').textContent=h.length?`${h.length} precios guardados desde ${when(h[0][0])}`:'El historial empieza a guardarse cuando Binance responde.';
+  if(saved!==undefined)$('mNote').textContent+=saved?' · guardados en el servidor':' · aún sin guardar en el servidor';
+}
+document.querySelector('[data-t=mkt]').onclick=()=>{clear();tab('mkt');render();if(charts.mc)charts.mc.view='';drawM();sync();p2p()};
+$('mType').onchange=drawM;draw();sync();p2p();
+})();
+</script>
+</body></html>
