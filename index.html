@@ -2,34 +2,39 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07152b">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"><title>ANALYTIX P2P CONTROL</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#071326;color:#f5f8fc;font:15px/1.45 system-ui,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-main,header{max-width:900px;margin:auto;padding:12px}header{display:flex;gap:10px;align-items:center}header img{width:42px;border-radius:11px}header b{flex:1}
-input,select,button{font:inherit;color:#f5f8fc;background:#07162a;border:1px solid #244766;border-radius:10px;padding:11px}button{cursor:pointer;background:#102743}.go{background:#1264ad;width:100%;margin-top:12px;font-weight:700}
-section{display:none}section.on{display:block}.p{background:#0d203a;border:1px solid #1d4165;border-radius:14px;padding:14px;margin-bottom:12px}h2{font-size:16px;margin:0 0 10px}
-.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g .p{margin:0}.g b{display:block;font-size:20px;overflow-wrap:anywhere}small{color:#9db2ca;display:block;font-size:12px}
-label{display:block;margin-top:10px}label input,label select{width:100%;display:block}.out{margin-top:10px;padding:10px;border:1px solid #285a78;border-radius:10px;background:#0b2a40}
-.row{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}.li{border-bottom:1px solid #1d4165;padding:9px 0}.up{color:#28cf91}.dn{color:#ff667d}
-#chart{height:320px}nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0a192e;border-top:1px solid #1d4165;padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:4px}
-nav button{flex:1;padding:11px 2px;font-size:12px}nav .on,.tf .on{background:#1264ad}
-</style></head><body>
-<header><img src="icons/icon-192.png" alt=""><b>ANALYTIX P2P</b><select id="pair" aria-label="Par"></select><button id="addPair">+ Par</button><button id="inst" hidden>Instalar</button></header>
-<main>
+:root{--bg:#071326;--panel:#0d203b;--panel2:#102947;--line:#1d4165;--blue:#28a9ff;--gold:#f4bf43;--green:#28cf91;--red:#ff667d;--muted:#9db2ca;--white:#f5f8fc}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% -10%,#143b68 0,transparent 34%),var(--bg);color:var(--white);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}button,input,select{font:inherit}button{cursor:pointer}.app{max-width:1120px;margin:auto;padding:18px 16px 48px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.brand{display:flex;align-items:center;gap:12px}.brand img{width:54px;height:54px;object-fit:cover;border-radius:14px;border:1px solid #bd8b28}.brand strong{display:block;font-size:17px;letter-spacing:.8px}.brand small{color:var(--muted);font-size:10px;letter-spacing:1.5px}.top-actions{display:flex;gap:8px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:#102743;color:var(--white);padding:10px 13px;border-radius:11px;font-weight:650}.btn.primary{background:linear-gradient(135deg,#087ac8,#1254a0);border-color:#258ed4}.btn.gold{background:linear-gradient(135deg,#f3c54e,#b77b18);color:#142039;border:0}.btn.danger{color:#ff9cac}.hero{background:linear-gradient(120deg,#102c4e,#0b1b34 72%);border:1px solid #24537d;border-radius:19px;padding:20px;margin-bottom:16px;position:relative;overflow:hidden}.hero:after{content:"";position:absolute;width:190px;height:190px;border:1px solid #226ba3;border-radius:50%;right:-70px;top:-90px;box-shadow:0 0 0 22px #0c3150,0 0 0 45px #0b2844}.eyebrow{color:#75caff;font-size:11px;letter-spacing:1.7px;font-weight:800}.hero h1{font-size:clamp(22px,4vw,32px);margin:5px 0}.hero p{color:#b5c8dc;margin:0;max-width:650px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}.metric{background:linear-gradient(145deg,#102845,#0b1b32);border:1px solid var(--line);border-radius:15px;padding:15px;min-width:0}.metric label{display:block;color:var(--muted);font-size:12px;margin-bottom:7px}.metric strong{font-size:clamp(18px,2.8vw,25px);letter-spacing:-.5px;overflow-wrap:anywhere}.metric small{display:block;color:#91a8c2;margin-top:5px;font-size:11px}.green{color:var(--green)}.gold-text{color:var(--gold)}.tabs{display:flex;gap:7px;overflow:auto;padding:2px 0 12px;margin:0 0 8px}.tab{white-space:nowrap;border:1px solid var(--line);border-radius:10px;padding:9px 13px;background:#0c1d34;color:#b5c8dc}.tab.active{background:#124c7b;border-color:#258ed4;color:white}.section{display:none}.section.active{display:block}.panel{background:linear-gradient(145deg,#0d203a,#0a192e);border:1px solid var(--line);border-radius:16px;padding:17px;margin-bottom:14px}.panel h2{font-size:17px;margin:0 0 13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field label{display:block;color:#a9bdd2;font-size:12px;margin:0 0 5px}.field input,.field select{width:100%;background:#07162a;color:white;border:1px solid #244766;border-radius:10px;padding:11px;outline:none}.field input:focus,.field select:focus{border-color:var(--blue)}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:13px}.hint{color:#91a8c2;font-size:12px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #1a3551;font-size:13px}th{color:#8eabc7;font-size:11px;text-transform:uppercase;letter-spacing:.7px}td strong{font-weight:700}.pill{display:inline-block;padding:3px 8px;border-radius:20px;background:#163b5a;color:#8fd4ff;font-size:11px}.empty{color:#91a8c2;text-align:center;padding:22px}.split{display:flex;justify-content:space-between;gap:12px;align-items:center}.notice{border:1px solid #285a78;background:#0b2a40;color:#b9e5ff;padding:11px;border-radius:11px;font-size:12px;margin-top:12px}.footer{text-align:center;color:#6f89a5;font-size:11px;padding:20px 0}.hidden{display:none!important}.mini{font-size:11px;color:#9db2ca}.statline{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #19344f}.statline:last-child{border:0}@media(max-width:760px){.cards{grid-template-columns:repeat(2,1fr)}.app{padding:12px 11px 35px}.brand img{width:46px;height:46px}.top{align-items:flex-start}.top-actions .btn{padding:8px 10px;font-size:12px}.grid{grid-template-columns:1fr}.hero{padding:17px}.metric{padding:12px}}@media(min-width:761px){.two-col{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}}
+
+input,select{background:#07162a;color:#fff;border:1px solid #244766;border-radius:10px;padding:11px}
+button{color:#f5f8fc;background:#102743;border:1px solid var(--line);border-radius:11px;padding:10px 13px;font-weight:650}
+section{display:none}section.on{display:block}h2{font-size:17px;margin:0 0 13px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{display:block;margin-top:10px;color:#a9bdd2;font-size:13px}label input,label select{width:100%;display:block;margin-top:4px}
+small{display:block;color:#91a8c2;font-size:11px}.out{margin-top:12px;border:1px solid #285a78;background:#0b2a40;color:#b9e5ff;padding:11px;border-radius:11px}
+.go{width:100%;margin-top:13px;background:linear-gradient(135deg,#087ac8,#1254a0);border-color:#258ed4}#bSave,#sSave{background:linear-gradient(135deg,#f3c54e,#b77b18);color:#142039;border:0}
+.row{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}.li{border-bottom:1px solid #1a3551;padding:10px 0}.up{color:var(--green)}.dn{color:var(--red)}
+#chart{height:320px}.tf .on,.tabs .on{background:#124c7b;border-color:#258ed4;color:#fff}.tabs button{flex:1;white-space:nowrap}
+.money{display:flex;gap:10px;margin-bottom:14px}.money label{flex:1;margin:0}.money label:first-child{flex:2}.money select{border-color:#bd8b28;font-weight:700}
+@media(max-width:600px){.g{grid-template-columns:1fr}.tabs button{padding:9px 8px;font-size:13px}.brand small{display:none}.hero:after{display:none}}.metric label{margin-top:0}.metric strong small{font-weight:400;letter-spacing:0}</style></head><body>
+<main class="app">
+<header class="top"><div class="brand"><img src="icons/icon-192.png" alt="Logo Analytix"><div><strong>ANALYTIX <span class="gold-text">P2P CONTROL</span></strong><small>FINANCIAL INTELLIGENCE &amp; TRADING ANALYTICS</small></div></div><button class="btn" id="inst" hidden>Instalar app</button></header>
+<div class="hero"><div class="eyebrow">TU CENTRO DE OPERACIONES <span class="a"></span> / <span class="f"></span></div><h1>Analiza. Controla. Crece.</h1><p>Registra compras y ventas, mide márgenes y sigue el crecimiento de tu capital.</p></div>
+<div class="money"><label>Tu moneda local<select id="fiat"></select></label><label>Cripto<select id="coin"></select></label></div>
+<nav class="tabs"><button data-t="home" class="on">Inicio</button><button data-t="buy">Comprar</button><button data-t="sell">Vender</button><button data-t="hist">Historial</button><button data-t="more">Más</button></nav>
 <section id="home" class="on">
-<div class="g" id="cards"></div><br>
-<div class="p"><h2>¿A cuánto vendo?</h2><div class="g">
+<div class="cards" id="cards"></div>
+<div class="panel"><h2>¿A cuánto vendo?</h2><div class="g">
 <label>Hoy puedo vender a<input id="mSell" type="number" step="any"><small>Precio del mercado en <span class="f"></span></small></label>
 <label>Hoy puedo comprar a<input id="mBuy" type="number" step="any"><small>Para saber si conviene recomprar</small></label></div><div id="calc"></div></div>
-<div class="p"><div class="row"><h2>Tu mercado</h2><span class="tf"><button data-tf="3600">1H</button> <button data-tf="14400">4H</button> <button data-tf="86400" class="on">1D</button></span></div>
+<div class="panel"><div class="row"><h2>Tu mercado</h2><span class="tf"><button data-tf="3600">1H</button> <button data-tf="14400">4H</button> <button data-tf="86400" class="on">1D</button></span></div>
 <div id="chart"></div><div id="leg"></div><small>Velas: primer, máximo, mínimo y último precio de tus operaciones. Flecha C = compraste, V = vendiste. Toca una vela para ver las horas.</small></div>
 </section>
-<section id="buy"><div class="p"><h2 id="bTitle">Registrar compra</h2>
+<section id="buy"><div class="panel"><h2 id="bTitle">Registrar compra</h2>
 <label>Escribir en<select id="bMode"><option value="f">Dinero pagado (moneda local)</option><option value="a">Cantidad de cripto</option></select></label>
 <label>Monto<input id="bAmt" type="number" step="any"></label>
 <label>Precio por 1 <span class="a"></span><input id="bPrice" type="number" step="any"></label>
-<label>Comisión o gasto (<span class="f"></span>)<input id="bFee" type="number" step="any" placeholder="0"><small>Lo que te costó pagar: cargo del banco o impuesto por transferencia (en RD suele ser 0.15%). Si no pagaste nada, déjalo vacío. Anotarlo evita que la ganancia salga inflada.</small></label>
+<label>Comisión o gasto (<span class="f"></span>)<input id="bFee" type="number" step="any" placeholder="0"><small>Lo que te costó pagar: cargo del banco o impuesto por transferencia <span id="rd">(en RD suele ser 0.15%)</span>. Si no pagaste nada, déjalo vacío. Anotarlo evita que la ganancia salga inflada.</small></label>
 <label>Nota<input id="bNote" placeholder="Banco, cliente, orden"></label><div class="out" id="bPrev"></div>
 <button class="go" id="bSave">Guardar compra</button><small>La fecha y hora se guardan solas: registra al momento.</small></div></section>
-<section id="sell"><div class="p"><h2 id="sTitle">Registrar venta</h2>
+<section id="sell"><div class="panel"><h2 id="sTitle">Registrar venta</h2>
 <label>Vender de<select id="sLot"></select><small>"Automático" descuenta primero tu compra más vieja.</small></label>
 <label>Escribir en<select id="sMode"><option value="f">Dinero recibido (moneda local)</option><option value="a">Cantidad de cripto</option></select></label>
 <label>Monto<input id="sAmt" type="number" step="any"></label>
@@ -37,16 +42,16 @@ nav button{flex:1;padding:11px 2px;font-size:12px}nav .on,.tf .on{background:#12
 <label>Comisión o gasto (<span class="f"></span>)<input id="sFee" type="number" step="any" placeholder="0"><small>Cargo de banco por recibir o mover el dinero. Si no hubo, déjalo vacío.</small></label>
 <label>Comisión de Binance (<span class="a"></span>)<input id="sFeeQ" type="number" step="any" placeholder="0"><small>Aparece en el detalle de la orden. Se descuenta además de lo vendido.</small></label>
 <label>Nota<input id="sNote"></label><div class="out" id="sPrev"></div><button class="go" id="sSave">Guardar venta</button></div></section>
-<section id="hist"><div class="p"><h2>Historial</h2><div id="list"></div></div></section>
-<section id="more"><div class="p"><h2>Análisis</h2><div id="ana"></div></div>
-<div class="p"><h2>Reportes</h2><label>Periodo<select id="rPer"><option value="1">Hoy</option><option value="7">7 días</option><option value="30">30 días</option></select></label>
+<section id="hist"><div class="panel"><h2>Historial</h2><div id="list"></div></div></section>
+<section id="more"><div class="panel"><h2>Análisis</h2><div id="ana"></div></div>
+<div class="panel"><h2>Reportes</h2><label>Periodo<select id="rPer"><option value="1">Hoy</option><option value="7">7 días</option><option value="30">30 días</option></select></label>
 <label class="row"><span>Ocultar montos (solo %)</span><input type="checkbox" id="rHide" checked style="width:auto"></label><button class="go" id="img">Imagen para estado de WhatsApp</button><button class="go" id="csv">Descargar Excel (CSV)</button></div>
-<div class="p"><h2>Ajustes</h2><label>Capital inicial<input id="capital" type="number" step="any"><small>El dinero con el que empezaste.</small></label>
+<div class="panel"><h2>Ajustes</h2><label>Capital inicial<input id="capital" type="number" step="any"><small>El dinero con el que empezaste.</small></label>
 <label>Ganancia que quieres por venta (%)<input id="target" type="number" step="any"></label>
 <label>Reinvertir (%)<input id="reinvest" type="number" min="0" max="100"><small>El resto de la ganancia se muestra como retiro sugerido.</small></label>
 <button class="go" id="bak">Guardar copia de seguridad</button><button class="go" id="imp">Restaurar copia</button><input type="file" id="file" accept=".json" hidden></div></section>
 </main>
-<nav><button data-t="home" class="on">Inicio</button><button data-t="buy">Comprar</button><button data-t="sell">Vender</button><button data-t="hist">Historial</button><button data-t="more">Más</button></nav>
+
 <script>/*!
  * @license
  * TradingView Lightweight Charts™ v4.2.3
@@ -113,6 +118,7 @@ function draw(){
     chart=L.createChart($('chart'),{autoSize:true,layout:{background:{color:'#0d203a'},textColor:'#9db2ca'},grid:{vertLines:{color:'#163150'},horzLines:{color:'#163150'}},timeScale:{timeVisible:true}});
     cs=chart.addCandlestickSeries({upColor:'#28cf91',downColor:'#ff667d',wickUpColor:'#28cf91',wickDownColor:'#ff667d',borderVisible:false});
     vs=chart.addHistogramSeries({priceScaleId:'',color:'#28a9ff55',priceFormat:{type:'volume'}});vs.priceScale().applyOptions({scaleMargins:{top:.82,bottom:0}});
+    chart.priceScale('right').applyOptions({scaleMargins:{top:.18,bottom:.32}});
     chart.subscribeCrosshairMove(p=>p.time&&legend(p.time));
   }
   buckets=new Map();
@@ -128,13 +134,13 @@ function analysis(){
   const hours={};B.sales.forEach(s=>(hours[new Date(s.t).getHours()]??=[]).push(s));
   const best=Object.entries(hours).sort((a,b)=>margin(b[1])-margin(a[1])).slice(0,3),busy=Object.entries(hours).sort((a,b)=>sum(b[1],x=>x.amt)-sum(a[1],x=>x.amt))[0];
   let q=0,h=0;B.sales.forEach(s=>s.alloc.forEach(([i,u])=>{const l=B.lots.find(x=>x.id===i);if(l){q+=u;h+=u*(new Date(s.t)-new Date(l.t))/36e5}}));
-  $('ana').innerHTML=[1,7,30].map(d=>`<div class="li">${d===1?'Hoy':d+' días'}: <b>${money(sum(since(d),profit))}</b> en ${since(d).length} ventas</div>`).join('')+
-  (best.length?`<div class="li">Mejores horas por ganancia:<br>${best.map(([k,a])=>`${k}:00, ${fmt(margin(a))}% (${a.length} ventas)`).join('<br>')}</div><div class="li">Hora en que más vendes: ${busy[0]}:00</div><div class="li">Tardas en vender: ${fmt(h/q,1)} horas</div>${B.sales.length<30?'<small>Con menos de 30 ventas, las horas son solo una pista.</small>':''}`:'<small>Registra ventas para ver tus mejores horas.</small>');
+  $('ana').innerHTML=[1,7,30].map(d=>`<div class="li">${d===1?'Hoy':d+' días'}: <b>${money(sum(since(d),profit))}</b> en ${since(d).length} venta${since(d).length===1?'':'s'}</div>`).join('')+
+  (best.length?`<div class="li">Mejores horas por ganancia:<br>${best.map(([k,a])=>`${k}:00, ${fmt(margin(a))}% (${a.length} venta${a.length===1?'':'s'})`).join('<br>')}</div><div class="li">Hora en que más vendes: ${busy[0]}:00</div><div class="li">Tardas en vender: ${fmt(h/q,1)} horas</div>${B.sales.length<30?'<small>Con menos de 30 ventas, las horas son solo una pista.</small>':''}`:'<small>Registra ventas para ver tus mejores horas.</small>');
 }
 function render(){
   const all=sum(B.sales,profit),out=sum(B.sales,s=>Math.max(0,profit(s)))*(1-n(B.set.reinvest)/100),left=sum(B.lots,l=>rem(l));
   Q('.a').forEach(e=>e.textContent=A);Q('.f').forEach(e=>e.textContent=F);
-  $('cards').innerHTML=[['Ganancia hoy',money(sum(since(1),profit))],['Ganancia total',money(all)+`<small>Retiro sugerido ${money(out)}</small>`],[A+' disponibles',qf(left)+`<small>Invertido ${money(sum(B.lots,l=>rem(l)*unit(l)))}</small>`],['Capital estimado',n(B.set.capital)?money(n(B.set.capital)+all-out):'<small>Pon tu capital en Más</small>']].map(([k,v])=>`<div class="p"><small>${k}</small><b>${v}</b></div>`).join('');
+  $('cards').innerHTML=[['Ganancia hoy',money(sum(since(1),profit))],['Ganancia total',money(all)+`<small>Retiro sugerido ${money(out)}</small>`],[A+' disponibles',qf(left)+`<small>Invertido ${money(sum(B.lots,l=>rem(l)*unit(l)))}</small>`],['Capital estimado',n(B.set.capital)?money(n(B.set.capital)+all-out):'<small>Pon tu capital en Más</small>']].map(([k,v])=>`<div class="metric"><label>${k}</label><strong>${v}</strong></div>`).join('');
   const sel=$('sLot').value;
   $('sLot').innerHTML='<option value="FIFO">Automático</option>'+open(edit?.id).map(l=>`<option value="${l.id}">${l.id}: ${qf(rem(l,edit?.id))} a ${fmt(l.price)}</option>`).join('');
   if([...$('sLot').options].some(o=>o.value===sel))$('sLot').value=sel;
@@ -142,7 +148,7 @@ function render(){
   calc();analysis();preview();draw();
 }
 function tab(t){Q('section').forEach(s=>s.classList.toggle('on',s.id===t));Q('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));scrollTo(0,0)}
-function clear(){edit=null;['bAmt','bPrice','bFee','bNote','sAmt','sPrice','sFee','sFeeQ','sNote'].forEach(i=>$(i).value='');$('bTitle').textContent='Registrar compra';$('sTitle').textContent='Registrar venta'}
+function clear(){if(edit){$('bMode').value=$('sMode').value='f';$('sLot').value='FIFO'}edit=null;['bAmt','bPrice','bFee','bNote','sAmt','sPrice','sFee','sFeeQ','sNote'].forEach(i=>$(i).value='');$('bTitle').textContent='Registrar compra';$('sTitle').textContent='Registrar venta'}
 Q('nav button').forEach(b=>b.onclick=()=>{clear();tab(b.dataset.t);render()});
 Q('#buy input,#buy select,#sell input,#sell select').forEach(e=>e.oninput=preview);
 $('bSave').onclick=()=>{
@@ -175,9 +181,9 @@ for(const i of['mSell','mBuy'])$(i).onchange=()=>{B.market={sell:n($('mSell').va
 for(const k of['capital','target','reinvest'])$(k).onchange=()=>{B.set[k]=Math.max(0,n($(k).value));if(k==='reinvest')B.set[k]=Math.min(100,B.set[k]);save()};
 Q('[data-tf]').forEach(b=>b.onclick=()=>{tf=+b.dataset.tf;Q('[data-tf]').forEach(x=>x.classList.toggle('on',x===b));draw()});
 function dl(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-$('bak').onclick=()=>dl(`analytix-${A}-${F}.json`,new Blob([JSON.stringify(B)],{type:'application/json'}));
+$('bak').onclick=()=>dl(`analytix-${A}-${F}.json`,new Blob([JSON.stringify({...B,pair:P})],{type:'application/json'}));
 $('imp').onclick=()=>$('file').click();
-$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const x=fix(JSON.parse(await f.text()));if(confirm('Esto reemplaza los datos de '+P+'. ¿Seguir?')){B=x;LOCK=false;save();load();render()}}catch{alert('Copia no válida. No se cambió nada.')}};
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text()),to=/^[A-Z0-9]{2,6}\/[A-Z0-9]{2,6}$/.test(o.pair)?o.pair:o.v!==2?'USDT/DOP':P,x=fix(o);if(confirm('Esto reemplaza los datos de '+to+'. ¿Seguir?')){usePair(to);B=x;LOCK=false;save();load();render()}}catch{alert('Copia no válida. No se cambió nada.')}};
 $('csv').onclick=()=>{
   const q=v=>{let s=String(v??'');if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
   const rows=[['tipo','fecha','hora','dia','par','monto','cantidad','precio','comision','comision_cripto','ganancia','margen_pct','nota'],...ops().map(x=>{const d=new Date(x.t);return[x.buy?'Compra':'Venta',d.toLocaleDateString('es-DO'),d.toTimeString().slice(0,5),d.toLocaleDateString('es-DO',{weekday:'long'}),P,+x.amt.toFixed(2),x.qty,x.price,x.fee,x.feeQ||0,x.buy?'':+profit(x).toFixed(2),x.buy?'':+margin([x]).toFixed(2),x.note]})];
@@ -193,11 +199,14 @@ $('img').onclick=()=>{
   put(new Date().toLocaleDateString('es-DO'),1760,40,'#9db2ca');
   c.toBlob(async b=>{const f=new File([b],'analytix-estado.png',{type:'image/png'});if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')dl(f.name,b)}}else dl(f.name,b)});
 };
-let pairs;try{pairs=JSON.parse(localStorage.ax_pairs)}catch{}pairs=pairs||['USDT/DOP'];
-function pairList(){$('pair').innerHTML=pairs.map(p=>`<option>${esc(p)}</option>`).join('');$('pair').value=P}
-function usePair(p){P=localStorage.ax_pair=p;clear();load();pairList();render()}
-$('pair').onchange=e=>usePair(e.target.value);
-$('addPair').onclick=()=>{const p=(prompt('Escribe cripto/moneda, por ejemplo USDT/COP o BTC/DOP')||'').trim().toUpperCase();if(!p)return;if(!/^[A-Z0-9]{2,6}\/[A-Z]{2,5}$/.test(p))return alert('Formato: USDT/COP');if(!pairs.includes(p))pairs.push(p);localStorage.ax_pairs=JSON.stringify(pairs);usePair(p)};
+const FIAT={DOP:'Peso dominicano',USD:'Dólar estadounidense',EUR:'Euro',COP:'Peso colombiano',VES:'Bolívar venezolano',MXN:'Peso mexicano',ARS:'Peso argentino',PEN:'Sol peruano',CLP:'Peso chileno',BRL:'Real brasileño',BOB:'Boliviano',PYG:'Guaraní',UYU:'Peso uruguayo',CRC:'Colón costarricense',GTQ:'Quetzal',HNL:'Lempira',NIO:'Córdoba'};
+let pairs;try{pairs=JSON.parse(localStorage.ax_pairs)}catch{}pairs=pairs||[];
+function fill(id,list,cur,label){$(id).innerHTML=[...new Set([...list,cur])].map(c=>`<option value="${esc(c)}">${esc(label(c))}</option>`).join('')+'<option value="+">Otra…</option>';$(id).value=cur}
+function pairList(){const[c,f]=P.split('/'),old=pairs.map(p=>p.split('/'));
+  fill('fiat',[...Object.keys(FIAT),...old.map(x=>x[1])],f,x=>FIAT[x]?x+' · '+FIAT[x]:x);
+  fill('coin',['USDT','USDC','BTC',...old.map(x=>x[0])],c,x=>x);$('rd').hidden=f!=='DOP'}
+function usePair(p){P=p;try{localStorage.ax_pair=p;if(!pairs.includes(p))pairs.push(p);localStorage.ax_pairs=JSON.stringify(pairs)}catch{}clear();load();pairList();render()}
+for(const id of['fiat','coin'])$(id).onchange=e=>{let v=e.target.value;if(v==='+'){v=(prompt(id==='fiat'?'Código de tu moneda (3 letras, ej. CAD)':'Símbolo de la cripto (ej. ETH)')||'').trim().toUpperCase();if(!/^[A-Z0-9]{2,6}$/.test(v))return pairList()}const[c,f]=P.split('/');usePair(id==='fiat'?c+'/'+v:v+'/'+f)};
 let dp;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('inst').hidden=false});$('inst').onclick=()=>{dp.prompt();$('inst').hidden=true};
 addEventListener('storage',e=>{if(e.key==='ax2_'+P){load();render()}});
 navigator.storage?.persist?.();

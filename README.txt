@@ -10,14 +10,15 @@ ESTA VERSION INCLUYE
 - render.yaml para crear el Web Service mediante Blueprint.
 
 DESPLIEGUE EN RENDER
-1. Sube el contenido de esta carpeta a un repositorio GitHub.
-2. En Render elige New > Blueprint y conecta ese repositorio; o crea un Web Service con:
-   Build Command: npm install
-   Start Command: npm start
-3. Si usas Blueprint, revisa el servicio analytix-p2p-control y selecciona Free.
-4. Cuando esté desplegado, Render asignará una URL HTTPS.
-5. Comprueba https://TU-SERVICIO.onrender.com/healthz. Debe responder JSON con ok:true.
-6. Configura un monitor externo HTTP GET hacia esa URL /healthz. Usa 10 minutos como intervalo recomendado; 14 minutos deja muy poco margen frente al límite de inactividad de 15 minutos de Render Free.
+1. Descomprime el ZIP y sube TODO su contenido a un repositorio de GitHub (mejor desde una PC).
+   package.json y render.yaml deben quedar en la raíz, con la carpeta public al lado.
+2. Si es nuevo: en Render elige New > Blueprint, conecta el repositorio y aplica.
+   Si ya tienes el servicio: sube los archivos a su mismo repositorio. Se publica solo y la URL no cambia.
+3. Comprueba https://TU-SERVICIO.onrender.com/healthz. Debe responder ok:true.
+4. Abre la URL en el teléfono e instala la app.
+
+ALTERNATIVA SIN PAUSAS (solo si aún no hay usuarios): New > Static Site,
+Build Command: npm install, Publish Directory: public. No usa server.js ni /healthz.
 
 IMPORTANTE SOBRE RENDER FREE
 - Los Web Services gratuitos se duermen después de 15 minutos sin solicitudes HTTP entrantes y pueden tardar alrededor de un minuto en despertar.

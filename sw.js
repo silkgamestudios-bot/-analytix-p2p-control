@@ -1,6 +1,16 @@
-const CACHE='analytix-p2p-control-v4';
+const CACHE='analytix-p2p-control-v7';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==location.origin||u.pathname.endsWith('/healthz'))return;
-  e.respondWith(fetch(r).then(res=>{if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(r,copy))}return res}).catch(()=>caches.match(r).then(c=>c||caches.match('./index.html'))))});
+// Abre al instante desde el teléfono y actualiza en segundo plano (Render Free se duerme).
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
+  if(r.method!=='GET'||u.origin!==location.origin||u.pathname.endsWith('/healthz'))return;
+  const key=r.mode==='navigate'&&/\/(index\.html)?$/.test(u.pathname)?'./index.html':r;
+  const net=fetch(r).then(async res=>{
+    const html=(res.headers.get('content-type')||'').includes('text/html');
+    // No guardar la página de espera de Render: solo HTML que sea la propia app.
+    if(res.ok&&(!html||(await res.clone().text()).includes('<title>ANALYTIX P2P CONTROL</title>')))await(await caches.open(CACHE)).put(key,res.clone());
+    return res});
+  e.waitUntil(net.catch(()=>{}));
+  e.respondWith(caches.match(key,{ignoreSearch:true}).then(c=>c||net));
+});

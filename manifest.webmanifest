@@ -1,7 +1,7 @@
 {
   "name": "ANALYTIX P2P CONTROL",
   "short_name": "Analytix P2P",
-  "description": "Control privado de operaciones P2P USDT/DOP.",
+  "description": "Control privado de operaciones P2P en tu moneda local.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
