@@ -13,7 +13,7 @@ async function side(asset,fiat,tradeType){
   const v=((await r.json()).data||[]).filter(x=>Number(x?.adv?.price)>0).slice(0,5);
   if(!v.length)throw Error('sin anuncios para '+asset+'/'+fiat);
   const s=v.map(x=>Number(x.adv.price)).sort((a,b)=>a-b);
-  return{price:s[Math.floor(s.length/2)],best:tradeType==='BUY'?s[0]:s.at(-1),vol:Math.round(v.reduce((t,x)=>t+(Number(x.adv.surplusAmount)||0),0))};
+  return{ads:v.map(x=>({n:String(x.advertiser?.nickName||'Anunciante').slice(0,30),p:Number(x.adv.price)})).sort((a,b)=>tradeType==='BUY'?a.p-b.p:b.p-a.p),price:s[Math.floor(s.length/2)],best:tradeType==='BUY'?s[0]:s.at(-1),vol:Math.round(v.reduce((t,x)=>t+(Number(x.adv.surplusAmount)||0),0))};
 }
 // Historial permanente en Upstash (el disco de Render Free se borra). Claves: variables de entorno.
 const DB=process.env.UPSTASH_REDIS_REST_URL,TOKEN=process.env.UPSTASH_REDIS_REST_TOKEN,hist=new Map(),MAX=8640; // 30 días
@@ -42,7 +42,7 @@ function quote(asset,fiat){
   if(c&&Date.now()-c.at<30000)return c.data;
   if(cache.size>200)cache.clear();
   // BUY = anuncios donde se compra; SELL = anuncios donde se vende.
-  const data=Promise.all([side(asset,fiat,'BUY'),side(asset,fiat,'SELL')]).then(([b,s])=>{record(k,[Date.now(),s.price,b.price,s.vol,b.vol]);return{ok:true,buy:b.price,sell:s.price,bestBuy:b.best,bestSell:s.best,sv:s.vol,bv:b.vol,at:new Date().toISOString()}});
+  const data=Promise.all([side(asset,fiat,'BUY'),side(asset,fiat,'SELL')]).then(([b,s])=>{record(k,[Date.now(),s.price,b.price,s.vol,b.vol]);return{ok:true,buy:b.price,sell:s.price,bestBuy:b.best,bestSell:s.best,buyAds:b.ads,sellAds:s.ads,sv:s.vol,bv:b.vol,at:new Date().toISOString()}});
   cache.set(k,{at:Date.now(),data});data.catch(()=>cache.delete(k));
   return data;
 }
@@ -64,6 +64,43 @@ async function google(jwt){
   if(!GID||head.alg!=='RS256'||!jwk||!crypto.verify('RSA-SHA256',Buffer.from(h+'.'+p),crypto.createPublicKey({key:jwk,format:'jwk'}),Buffer.from(sig,'base64url')))return null;
   return c.aud===GID&&['accounts.google.com','https://accounts.google.com'].includes(c.iss)&&c.exp*1000>Date.now()&&c.sub?c:null;
 }
+//PUSH-START
+// Alertas con la app cerrada (Web Push). Las claves VAPID se crean solas y se guardan en Upstash.
+const b64=b=>Buffer.from(b).toString('base64url'),PUSH_HOSTS=/(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
+async function vapid(){
+  let v=await kv('GET','vapid');
+  if(!v){const jwk=crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({format:'jwk'});await kv('SET','vapid',JSON.stringify(jwk),'NX');v=await kv('GET','vapid')}
+  const jwk=JSON.parse(v);return{key:crypto.createPrivateKey({key:jwk,format:'jwk'}),pub:b64(Buffer.concat([Buffer.from([4]),Buffer.from(jwk.x,'base64url'),Buffer.from(jwk.y,'base64url')]))};
+}
+function encrypt(sub,text){
+  const ua=Buffer.from(sub.keys.p256dh,'base64url'),auth=Buffer.from(sub.keys.auth,'base64url'),e=crypto.createECDH('prime256v1'),as=e.generateKeys(),salt=crypto.randomBytes(16);
+  const hk=(ikm,s,info,n)=>Buffer.from(crypto.hkdfSync('sha256',ikm,s,info,n));
+  const ikm=hk(e.computeSecret(ua),auth,Buffer.concat([Buffer.from('WebPush: info\0'),ua,as]),32);
+  const c=crypto.createCipheriv('aes-128-gcm',hk(ikm,salt,'Content-Encoding: aes128gcm\0',16),hk(ikm,salt,'Content-Encoding: nonce\0',12));
+  const body=Buffer.concat([c.update(Buffer.concat([Buffer.from(text),Buffer.from([2])])),c.final(),c.getAuthTag()]);
+  return Buffer.concat([salt,Buffer.from([0,0,16,0,65]),as,body]);
+}
+//PUSH-END
+async function sendPush(sub,msg){
+  const{key,pub}=await vapid(),part=o=>b64(JSON.stringify(o)),data=part({typ:'JWT',alg:'ES256'})+'.'+part({aud:new URL(sub.endpoint).origin,exp:Math.floor(Date.now()/1000)+43200,sub:'https://analytix-p2p-control.onrender.com'});
+  const jwt=data+'.'+b64(crypto.sign('sha256',Buffer.from(data),{key,dsaEncoding:'ieee-p1363'}));
+  const r=await fetch(sub.endpoint,{method:'POST',headers:{Authorization:`vapid t=${jwt}, k=${pub}`,'Content-Encoding':'aes128gcm',TTL:'3600',Urgency:'high'},body:encrypt(sub,JSON.stringify(msg)),signal:AbortSignal.timeout(8000)});
+  return r.status;
+}
+async function checkAlerts(){
+  const all=await kv('HGETALL','alerts')||[];
+  for(let i=0;i<all.length;i+=2)try{
+    const id=all[i],a=JSON.parse(all[i+1]),[asset,fiat]=a.pair.split('/'),d=await quote(asset,fiat),m=a.mode==='m';
+    const buy=m?d.bestSell:d.bestBuy,sell=m?d.bestBuy:d.bestSell;
+    for(const[k,hit,title,text]of[['lastBuy',a.buyAt>0&&buy<=a.buyAt,'💰 Zona de compra',`${asset} a ${buy} ${fiat}, cerca de tu compra más baja.`],['lastSell',a.sellAt>0&&sell>=a.sellAt,'💰 Zona de venta',`${asset} a ${sell} ${fiat}: cumple tu meta de ganancia.`]]){
+      if(!hit||Date.now()-(a[k]||0)<36e5)continue;
+      const code=await sendPush(a.sub,{title,body:text});
+      if(code===404||code===410){await kv('HDEL','alerts',id);break}
+      if(code<300){a[k]=Date.now();await kv('HSET','alerts',id,JSON.stringify(a))}
+    }
+  }catch(e){console.error('alerta',e.message)}
+}
+setInterval(()=>checkAlerts().catch(()=>{}),120000);
 async function account(req,res,p){
   const out=(code,o)=>send(res,code,'application/json',JSON.stringify(o));
   try{
@@ -103,13 +140,24 @@ async function account(req,res,p){
       });
       locks.set(u,job);return await job;
     }
+    if(p==='/api/push'){
+      if(req.method==='GET')return out(200,{key:(await vapid()).pub});
+      const{sub,rules}=await body(req),url=new URL(sub.endpoint),id=crypto.createHash('sha256').update(sub.endpoint).digest('hex');
+      if(url.protocol!=='https:'||!PUSH_HOSTS.test(url.hostname))return out(400,{error:'Servicio de avisos no válido.'});
+      if(req.method==='DELETE'){await kv('HDEL','alerts',id);return out(200,{})}
+      if(req.method==='POST'&&/^[A-Z0-9]{2,6}\/[A-Z0-9]{2,6}$/.test(rules?.pair)){
+        const old=JSON.parse(await kv('HGET','alerts',id)||'{}');
+        await kv('HSET','alerts',id,JSON.stringify({u,sub:{endpoint:sub.endpoint,keys:sub.keys},pair:rules.pair,mode:rules.mode,buyAt:Number(rules.buyAt)||0,sellAt:Number(rules.sellAt)||0,lastBuy:old.lastBuy,lastSell:old.lastSell}));
+        return out(200,{});
+      }
+    }
     out(404,{error:'No encontrado'});
   }catch(e){console.error(e.message);out(503,{error:'No se pudo conectar con la base de datos.'})}
 }
 http.createServer((req,res)=>{
   const route=req.url.split('?')[0];
   if(route==='/api/config')return send(res,200,'application/json',JSON.stringify({google:GID}));
-  if(['/api/register','/api/login','/api/logout','/api/data','/api/google'].includes(route))return account(req,res,route);
+  if(['/api/register','/api/login','/api/logout','/api/data','/api/google','/api/push'].includes(route))return account(req,res,route);
   if(req.method!=='GET'&&req.method!=='HEAD')return send(res,405,'text/plain','Method not allowed');
   let p=req.url.split('?')[0];
   if(p==='/healthz'||p==='/api/health')return send(res,200,'application/json',JSON.stringify({ok:true,db,service:'analytix-p2p-control',timestamp:new Date().toISOString()}));
