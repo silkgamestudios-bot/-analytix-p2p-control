@@ -194,17 +194,19 @@ $('fmHead').onclick=()=>$('fm').classList.toggle('open');
 $('fmPrice').oninput=()=>{B.set.pub=n($('fmPrice').value);flota(n($('mSell').value))};
 $('fmPrice').onchange=()=>save();
 let bolLast=null,bolNow=null;
-function boletin(buy,sell,force){
+// Boletín: el precio más bajo para comprar y el más alto para vender entre TODOS los bancos.
+function boletin(buy,sell,force,info){
   if(!(buy>0&&sell>0))return;
-  bolNow=[buy,sell,P];
+  bolNow=[buy,sell,P,info];
   const moved=!bolLast||bolLast[2]!==P||Math.abs(buy/bolLast[0]-1)>=.0025||Math.abs(sell/bolLast[1]-1)>=.0025;
   if(!force&&!moved&&$('bol').hidden)return;
-  const c=Math.min(50,n(B.set.sellFee))/100,cb=buy*(1+bkPct()),m=(sell*(1-c)-cb)/cb*100;
-  $('bolTxt').innerHTML=li('Compras '+A+' a',money(buy),'up')+li('Vendes '+A+' a',money(sell),'dn')+li('Margen neto',fmt(m)+'%',m>=0?'up':'dn')+`<small>${P} · ${new Date().toLocaleTimeString('es-DO')}</small>`;
+  const c=Math.min(50,n(B.set.sellFee))/100,cb=buy*(1+bkPct()),g=sell*(1-c)-cb;
+  const row=(t,p,x,cls)=>`<div class="li"><div class="row"><span>${t}</span><b class="${cls}" style="font-size:24px">${money(p)}</b></div><small>${esc(x.bank)} · ${esc(x.who)} · mínimo ${money(x.min)}</small></div>`;
+  $('bolTxt').innerHTML=row('Compra más barata',buy,info.b,'up')+row('Venta más cara',sell,info.s,'dn')+li(g<0?'Pierdes por 1 '+A:'Ganas por 1 '+A,money(Math.abs(g))+' ('+fmt(g/cb*100)+'%)',g<0?'dn':'up')+`<small>Todos los bancos · Comerciantes: ${esc(info.type)} · ${new Date(info.at).toLocaleTimeString('es-DO')}</small>`;
   $('bol').hidden=false;
 }
 $('bolX').onclick=()=>{$('bol').hidden=true;bolLast=bolNow};
-$('fmBol').onclick=()=>{if(!bolNow||bolNow[2]!==P)return alert('Todavía no hay precios de Binance.');$('fm').classList.remove('open');boletin(bolNow[0],bolNow[1],true)};
+$('fmBol').onclick=()=>{if(!bolNow||bolNow[2]!==P)return alert('Todavía no hay precios de Binance.');$('fm').classList.remove('open');boletin(bolNow[0],bolNow[1],true,bolNow[3])};
 function lado(sell,buy){
   const u=ops().slice(-4).reverse().map(x=>`<div class="li row"><span><b class="${x.buy?'up':'dn'}">${x.buy?'Compra':'Venta'}</b> ${when(x.t)}</span><span>${money(x.amt)} a ${fmt(x.price)}</span></div>`).join('')||'<small>Todavía no hay operaciones.</small>';
   Q('.side').forEach(e=>e.innerHTML=`<div class="panel"><h2>Ahora en ${A}/${F}</h2><div class="duo"><div>Compras a<b class="up">${buy?fmt(buy):'—'}</b></div><div>Vendes a<b class="dn">${sell?fmt(sell):'—'}</b></div></div></div><div class="panel"><h2>Últimas operaciones</h2>${u}</div>`);
@@ -432,6 +434,8 @@ function banks(d){
   const names=C&&V?[...new Set([...Object.keys(C),...Object.keys(V)])].sort((a,b)=>(C[a]?.p??1e12)-(C[b]?.p??1e12)):[];
   const bc=Math.min(...names.filter(k=>C[k]).map(k=>C[k].p)),bv=Math.max(...names.filter(k=>V[k]).map(k=>V[k].p));
   e.hidden=!Number.isFinite(bc)||!Number.isFinite(bv);if(e.hidden)return;
+  const pick=(o,p)=>{const k=names.find(k=>o[k]?.p===p);return{...o[k],bank:k}};
+  boletin(bc,bv,false,{b:pick(C,bc),s:pick(V,bv),type:$('pType').selectedOptions[0].textContent,at:d.at});
   const top=(o,p)=>esc(names.filter(k=>o[k]?.p===p).join(', ')),fee=Math.min(50,n(B.set.sellFee))/100,g=bv*(1-fee)-bc*(1+bkPct());
   const cell=(x,best,cls)=>x?`<td><b class="${cls}">${money(x.p)}</b>${x.p===best?' ⭐':''}<small>${x.u?`<a href="https://p2p.binance.com/es/advertiserDetail?advertiserNo=${encodeURIComponent(x.u)}" target="_blank" rel="noopener" style="color:#b7bdc6">${esc(x.who)} ↗</a>`:esc(x.who)} · mínimo ${fmt(x.min,0)} · ${x.n} anuncio${x.n===1?'':'s'}</small></td>`:'<td>—</td>';
   e.innerHTML=`<h2 style="margin-top:16px">Mejor tasa por banco</h2><div class="out">Compra más barato con <b>${top(C,bc)}</b> a <b class="up">${money(bc)}</b>.<br>Vende más caro con <b>${top(V,bv)}</b> a <b class="dn">${money(bv)}</b>.<br>Combinando los dos ${g>0?'ganas':'pierdes'} <b class="${g>0?'up':'dn'}">${money(Math.abs(g))}</b> por ${A} (${fmt(g/bc*100)}%), ${fee?'con':'antes de'} comisiones.</div><div style="overflow-x:auto"><table style="min-width:0"><tr><th>Banco</th><th>Compra ${A}</th><th>Venta ${A}</th></tr>${names.map(k=>`<tr><td><b>${esc(k)}</b></td>${cell(C[k],bc,'up')}${cell(V[k],bv,'dn')}</tr>`).join('')}</table></div><small>Según los anuncios de ahora. Revisa el mínimo de cada uno${F==='DOP'?' y que pasar dinero entre bancos puede costarte (0.15% o cargo)':''}.</small>`;
@@ -460,7 +464,7 @@ async function p2p(){
     $('pBuyW').textContent=who(m?d.sellAds:d.buyAds);$('pSellW').textContent=who(m?d.buyAds:d.sellAds);
     $('pInfo').textContent=`${bank?'Solo anuncios con '+name:'Todos los bancos'}, ${new Date(d.at).toLocaleTimeString('es-DO')} · ${m?'Precio para publicar tu anuncio':'Mejor anuncio disponible'}. Tus cálculos usan el promedio de 5 anuncios: compra ${fmt(buy)}, venta ${fmt(sell)}.`;
     if(!B.market.manual){$('mSell').value=sell;$('mBuy').value=buy;B.market={sell,buy}}calc();live=sell;
-    notify();adList(d);boletin(pb,ps);
+    notify();adList(d);
   }catch(e){
     if(pair!==P||me!==turn)return;
     dash();
