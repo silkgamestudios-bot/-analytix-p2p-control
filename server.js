@@ -8,12 +8,21 @@ const FILES={'/index.html':'text/html; charset=utf-8','/sw.js':'text/javascript;
 // Precios P2P: consulta que usa la web de Binance (no es una API oficial y puede cambiar).
 const P2P=process.env.P2P_URL||'https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search',cache=new Map();
 async function side(asset,fiat,tradeType){
-  const r=await fetch(P2P,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({asset,fiat,tradeType,page:1,rows:10,payTypes:[],publisherType:null}),signal:AbortSignal.timeout(8000)});
-  if(!r.ok)throw Error('Binance respondió '+r.status);
-  const v=((await r.json()).data||[]).filter(x=>Number(x?.adv?.price)>0).slice(0,5);
+  const page=async page=>{const r=await fetch(P2P,{method:'POST',headers:{'Content-Type':'application/json','User-Agent':'Mozilla/5.0','Cache-Control':'no-cache'},body:JSON.stringify({asset,fiat,tradeType,page,rows:20,payTypes:[],countries:[],publisherType:null,proMerchantAds:false,shieldMerchantAds:false}),signal:AbortSignal.timeout(8000)});
+  if(!r.ok)throw Error('Binance respondió '+r.status);return(await r.json()).data||[]};
+  // Dos páginas de anuncios: así aparecen más bancos.
+  const[p1,p2]=await Promise.all([page(1),page(2).catch(()=>[])]),seen=new Set();
+  let v=[...p1,...p2].filter(x=>Number(x?.adv?.price)>0&&(!x.adv.advNo||!seen.has(x.adv.advNo)&&seen.add(x.adv.advNo)));
+  // Fuera los anuncios promocionados o no disponibles: falsean el mejor precio.
+  const real=v.filter(x=>!x.privilegeType&&x.adv.isTradable!==false);if(real.length)v=real;
   if(!v.length)throw Error('sin anuncios para '+asset+'/'+fiat);
-  const s=v.map(x=>Number(x.adv.price)).sort((a,b)=>a-b);
-  return{ads:v.map(x=>({n:String(x.advertiser?.nickName||'Anunciante').slice(0,30),p:Number(x.adv.price)})).sort((a,b)=>tradeType==='BUY'?a.p-b.p:b.p-a.p),price:s[Math.floor(s.length/2)],best:tradeType==='BUY'?s[0]:s.at(-1),vol:Math.round(v.reduce((t,x)=>t+(Number(x.adv.surplusAmount)||0),0))};
+  const dir=tradeType==='BUY'?1:-1,num=x=>Number(x)||0;v.sort((a,b)=>dir*(a.adv.price-b.adv.price));
+  const top=v.slice(0,5),s=top.map(x=>num(x.adv.price));
+  // Ya van ordenados: el primero de cada banco es su mejor precio.
+  const banks={};
+  for(const{adv:a,advertiser:u={}}of v)for(const m of a.tradeMethods||[]){const k=m.tradeMethodName||m.identifier;if(!k)continue;
+    const b=banks[k]??={p:num(a.price),n:0,who:String(u.nickName||'Anunciante').slice(0,30),u:String(u.userNo||''),min:num(a.minSingleTransAmount)};b.n++}
+  return{banks,ads:v.slice(0,10).map(({adv:a,advertiser:u={}})=>({n:String(u.nickName||'Anunciante').slice(0,30),u:String(u.userNo||''),p:num(a.price),min:num(a.minSingleTransAmount),max:num(a.dynamicMaxSingleTransAmount||a.maxSingleTransAmount),qty:num(a.surplusAmount),pay:(a.tradeMethods||[]).map(m=>m.tradeMethodName||m.identifier).filter(Boolean).slice(0,3).join(', '),orders:num(u.monthOrderCount),rate:num(u.monthFinishRate)})),price:s[Math.floor(s.length/2)],best:s[0],vol:Math.round(top.reduce((t,x)=>t+num(x.adv.surplusAmount),0))};
 }
 // Historial permanente en Upstash (el disco de Render Free se borra). Claves: variables de entorno.
 const DB=process.env.UPSTASH_REDIS_REST_URL,TOKEN=process.env.UPSTASH_REDIS_REST_TOKEN,hist=new Map(),MAX=8640; // 30 días
@@ -39,10 +48,10 @@ const ready=load().catch(()=>{}).then(sample);
 setInterval(sample,300000);
 function quote(asset,fiat){
   const k=asset+'/'+fiat,c=cache.get(k);
-  if(c&&Date.now()-c.at<30000)return c.data;
+  if(c&&Date.now()-c.at<15000)return c.data;
   if(cache.size>200)cache.clear();
   // BUY = anuncios donde se compra; SELL = anuncios donde se vende.
-  const data=Promise.all([side(asset,fiat,'BUY'),side(asset,fiat,'SELL')]).then(([b,s])=>{record(k,[Date.now(),s.price,b.price,s.vol,b.vol]);return{ok:true,buy:b.price,sell:s.price,bestBuy:b.best,bestSell:s.best,buyAds:b.ads,sellAds:s.ads,sv:s.vol,bv:b.vol,at:new Date().toISOString()}});
+  const data=Promise.all([side(asset,fiat,'BUY'),side(asset,fiat,'SELL')]).then(([b,s])=>{record(k,[Date.now(),s.price,b.price,s.vol,b.vol]);return{ok:true,buy:b.price,sell:s.price,bestBuy:b.best,bestSell:s.best,buyAds:b.ads,sellAds:s.ads,buyBanks:b.banks,sellBanks:s.banks,sv:s.vol,bv:b.vol,at:new Date().toISOString()}});
   cache.set(k,{at:Date.now(),data});data.catch(()=>cache.delete(k));
   return data;
 }

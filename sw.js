@@ -1,6 +1,6 @@
-const CACHE='analytix-p2p-control-v19';
+const CACHE='analytix-p2p-control-v23';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>Promise.allSettled(ASSETS.map(a=>c.add(a)))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 // Abre al instante desde el teléfono y actualiza en segundo plano (Render Free se duerme).
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
