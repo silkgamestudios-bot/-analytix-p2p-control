@@ -426,16 +426,31 @@ async function notify(){
   $('note').hidden=!hit.length;if(!hit.length){told='';return}
   const text=`Meta cumplida: vende a ${money(p)} (lote ${hit.map(l=>l.id).join(', ')}).`;$('note').textContent='🔔 '+text;
   const key=P+hit.map(l=>l.id).join();
-  if(key!==told){window.coins?.();told=key}
+  if(key!==told){window.coins?.();aviso('🔔 Meta cumplida',text);told=key}
 }
 $('home').append($('ads'));
+// Boletines flotantes: uno por título; el nuevo reemplaza al anterior.
+window.aviso=(title,body)=>{
+  let box=$('avisos');if(!box){document.body.insertAdjacentHTML('beforeend','<div id="avisos" aria-live="polite"></div>');box=$('avisos')}
+  [...box.children].find(x=>x.dataset.k===title)?.remove();
+  const c=document.createElement('div');c.dataset.k=title;c.innerHTML=`<div class="row"><b>${esc(title)}</b><button type="button" aria-label="Cerrar">×</button></div><div>${esc(body)}</div>`;
+  c.querySelector('button').onclick=()=>c.remove();box.prepend(c);while(box.children.length>3)box.lastChild.remove();
+};
+const avisado={};
+function zona(buy,sell){
+  const low=B.lots.length?Math.min(...B.lots.map(l=>l.price)):0,cerca=low*(1+n(localStorage.ax_near??.5)/100),k=P+'buy';
+  if(low&&buy<=cerca&&Date.now()-(avisado[k]||0)>36e5){avisado[k]=Date.now();aviso('💰 Zona de compra',`${A} a ${money(buy)}, cerca de tu compra más baja.`);window.coins?.()}
+}
 function banks(d){
   const m=$('pMode').value==='m',C=m?d.sellBanks:d.buyBanks,V=m?d.buyBanks:d.sellBanks,e=$('banks');
   const names=C&&V?[...new Set([...Object.keys(C),...Object.keys(V)])].sort((a,b)=>(C[a]?.p??1e12)-(C[b]?.p??1e12)):[];
   const bc=Math.min(...names.filter(k=>C[k]).map(k=>C[k].p)),bv=Math.max(...names.filter(k=>V[k]).map(k=>V[k].p));
-  e.hidden=!Number.isFinite(bc)||!Number.isFinite(bv);if(e.hidden)return;
+  e.hidden=!Number.isFinite(bc)||!Number.isFinite(bv);if(e.hidden){for(const i of['pBuy','pSell'])$(i).textContent='—';$('pBuyW').textContent=$('pSellW').textContent='';return}
   const pick=(o,p)=>{const k=names.find(k=>o[k]?.p===p);return{...o[k],bank:k}};
-  boletin(bc,bv,false,{b:pick(C,bc),s:pick(V,bv),type:$('pType').selectedOptions[0].textContent,at:d.at});
+  const B1=pick(C,bc),S1=pick(V,bv),quien=x=>`${x.bank} · ${x.who} · mínimo ${fmt(x.min,0)}`;
+  $('pBuy').textContent=fmt(bc);$('pSell').textContent=fmt(bv);$('pBuyW').textContent=quien(B1);$('pSellW').textContent=quien(S1);
+  boletin(bc,bv,false,{b:B1,s:S1,type:$('pType').selectedOptions[0].textContent,at:d.at});
+  zona(bc,bv);
   const top=(o,p)=>esc(names.filter(k=>o[k]?.p===p).join(', ')),fee=Math.min(50,n(B.set.sellFee))/100,g=bv*(1-fee)-bc*(1+bkPct());
   const cell=(x,best,cls)=>x?`<td><b class="${cls}">${money(x.p)}</b>${x.p===best?' ⭐':''}<small>${x.u?`<a href="https://p2p.binance.com/es/advertiserDetail?advertiserNo=${encodeURIComponent(x.u)}" target="_blank" rel="noopener" style="color:#b7bdc6">${esc(x.who)} ↗</a>`:esc(x.who)} · mínimo ${fmt(x.min,0)} · ${x.n} anuncio${x.n===1?'':'s'}</small></td>`:'<td>—</td>';
   e.innerHTML=`<h2 style="margin-top:16px">Mejor tasa por banco</h2><div class="out">Compra más barato con <b>${top(C,bc)}</b> a <b class="up">${money(bc)}</b>.<br>Vende más caro con <b>${top(V,bv)}</b> a <b class="dn">${money(bv)}</b>.<br>Combinando los dos ${g>0?'ganas':'pierdes'} <b class="${g>0?'up':'dn'}">${money(Math.abs(g))}</b> por ${A} (${fmt(g/bc*100)}%), ${fee?'con':'antes de'} comisiones.</div><div style="overflow-x:auto"><table style="min-width:0"><tr><th>Banco</th><th>Compra ${A}</th><th>Venta ${A}</th></tr>${names.map(k=>`<tr><td><b>${esc(k)}</b></td>${cell(C[k],bc,'up')}${cell(V[k],bv,'dn')}</tr>`).join('')}</table></div><small>Según los anuncios de ahora. Revisa el mínimo de cada uno${F==='DOP'?' y que pasar dinero entre bancos puede costarte (0.15% o cargo)':''}.</small>`;
@@ -455,14 +470,11 @@ async function p2p(){
     const g=all.value;fillBanks(g);
     if(!type)keep([[Date.parse(g.at),g.sell,g.buy,g.sv,g.bv]]);window.mk=g;extra();draw();drawM();banks(g);
     const name=$('pBank').selectedOptions[0]?.textContent||bank;
-    if(one.status==='rejected'){for(const i of['pBuy','pSell'])$(i).textContent='—';$('pBuyW').textContent=$('pSellW').textContent='';$('ads').innerHTML='';live=0;
+    if(one.status==='rejected'){$('ads').innerHTML='';live=0;
       $('pInfo').textContent=`No hay precio con ${name} ahora (${one.reason.message}). Elige otro banco o "Todos".`;return}
     const d=one.value||g,m=$('pMode').value==='m',sell=m?d.buy:d.sell,buy=m?d.sell:d.buy;
     const gb=d.bestBuy??d.buy,gs=d.bestSell??d.sell,pb=m?gs:gb,ps=m?gb:gs;
-    $('pBuy').textContent=fmt(pb);$('pSell').textContent=fmt(ps);
-    const who=a=>a?.[0]?`${a[0].n} · mínimo ${fmt(a[0].min,0)}`:'';
-    $('pBuyW').textContent=who(m?d.sellAds:d.buyAds);$('pSellW').textContent=who(m?d.buyAds:d.sellAds);
-    $('pInfo').textContent=`${bank?'Solo anuncios con '+name:'Todos los bancos'}, ${new Date(d.at).toLocaleTimeString('es-DO')} · ${m?'Precio para publicar tu anuncio':'Mejor anuncio disponible'}. Tus cálculos usan el promedio de 5 anuncios: compra ${fmt(buy)}, venta ${fmt(sell)}.`;
+    $('pInfo').textContent=`Arriba: lo mejor entre todos los bancos${bank?`. Con ${name}: compra ${fmt(pb)}, venta ${fmt(ps)}`:''}. ${new Date(d.at).toLocaleTimeString('es-DO')} · ${m?'Precio para publicar tu anuncio':'Mejor anuncio disponible'}. Tus cálculos usan el promedio de 5 anuncios: compra ${fmt(buy)}, venta ${fmt(sell)}.`;
     if(!B.market.manual){$('mSell').value=sell;$('mBuy').value=buy;B.market={sell,buy}}calc();live=sell;
     notify();adList(d);
   }catch(e){
@@ -618,7 +630,7 @@ const COIN='data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwM
 const audio=()=>{ctx??=new(window.AudioContext||window.webkitAudioContext)();ctx.resume();if(!clip){clip=fetch(COIN).then(r=>r.arrayBuffer()).then(x=>ctx.decodeAudioData(x));clip.catch(()=>clip=null)}};
 addEventListener('pointerdown',audio,{once:true});
 window.coins=()=>{if(!ctx)return;audio();clip.then(x=>{const s=ctx.createBufferSource();s.buffer=x;s.connect(ctx.destination);s.start()}).catch(()=>{})};
-navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.coins)coins()});
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.coins){coins();if(e.data.title)aviso(e.data.title,e.data.body)}});
 el('who').insertAdjacentHTML('afterend','<label>Avisar compra cuando esté a este % de mi compra más baja<input id="near" type="text" inputmode="decimal" step="any" min="0"></label><button class="go" id="test">🔊 Probar sonido</button>');
 el('near').value=L.ax_near??'0.5';el('near').onchange=()=>{L.ax_near=Math.max(0,+el('near').value||0);sync()};
 el('test').onclick=()=>{audio();coins()};
@@ -662,4 +674,11 @@ html #buy,html #sell,html #hist{max-width:none}
 #list>.li{border:1px solid #3a3320;border-radius:14px;padding:14px;background:#0b0e11aa}.metric strong{font-size:27px}}</style>
 <style>.px{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 8px}.px>div{border:1px solid #2b3139;background:#0b0e11aa;border-radius:14px;padding:12px;min-width:0;font-weight:700}.px b{display:block;font-size:clamp(28px,8vw,40px);line-height:1.2}.px small{font-weight:400;overflow-wrap:anywhere}
 .bk{border:1px solid #3a3320;border-radius:14px;padding:12px 14px;background:#0b0e11aa;margin-top:10px}.bk>strong{display:block;font-size:28px}.bk>small{display:block}.bk button{min-height:0;padding:2px 10px}.bk summary{cursor:pointer;padding:8px 0 0}#wMovP label[hidden]{display:none}@media(min-width:900px){#wallet.on{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#wsum,#wallet>.panel:nth-child(2){grid-column:1/-1}#wList{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.bk{margin:0}}#live>label{margin-top:0}.com[hidden],.fees[hidden],.comBox[hidden]{display:none}.com>b{display:block;margin-top:12px;color:#f0b90b}.comBox,.com{grid-column:1/-1}.fees{min-width:0}#live #banks th,#live #banks td{padding:9px 5px}</style>
-<style>@media(max-width:600px){html .tabs button{font-size:11px;padding-left:1px;padding-right:1px}}</style></body></html>
+<style>@media(max-width:600px){html .tabs button{font-size:11px;padding-left:1px;padding-right:1px}}</style>
+<style>#avisos{position:fixed;left:10px;right:10px;top:calc(76px + env(safe-area-inset-top,0px));z-index:58;display:grid;gap:8px;max-width:360px;pointer-events:none}
+#avisos>div{pointer-events:auto;background:#181a20;border:1px solid #f0b90b;border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px #000a}#avisos button{min-height:0;padding:2px 10px;font-size:18px}
+#wsum,#hsum{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+#wallet:has(#wMovP[hidden])>.panel:nth-child(2){display:none}
+@media(min-width:900px){#avisos{left:16px;right:auto;width:340px;top:auto;bottom:16px}
+#wallet.on:has(#wMovP[hidden])>.panel:nth-child(3){grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr auto;column-gap:16px;align-items:end}
+#wallet:has(#wMovP[hidden])>.panel:nth-child(3)>h2{grid-column:1/-1}#wallet:has(#wMovP[hidden]) #wAdd{width:auto;padding-left:28px;padding-right:28px}}</style></body></html>

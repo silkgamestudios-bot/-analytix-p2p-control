@@ -104,7 +104,9 @@ async function checkAlerts(){
   const all=await kv('HGETALL','alerts')||[];
   for(let i=0;i<all.length;i+=2)try{
     const id=all[i],a=JSON.parse(all[i+1]),[asset,fiat]=a.pair.split('/'),d=await quote(asset,fiat),m=a.mode==='m';
-    const buy=m?d.bestSell:d.bestBuy,sell=m?d.bestBuy:d.bestSell;
+    const precios=o=>Object.values(o||{}).map(x=>x.p),C=precios(m?d.sellBanks:d.buyBanks),V=precios(m?d.buyBanks:d.sellBanks);
+    if(!C.length||!V.length)continue;
+    const buy=Math.min(...C),sell=Math.max(...V); // igual que el boletín: lo mejor entre todos los bancos
     for(const[k,hit,title,text]of[['lastBuy',a.buyAt>0&&buy<=a.buyAt,'💰 Zona de compra',`${asset} a ${buy} ${fiat}, cerca de tu compra más baja.`],['lastSell',a.sellAt>0&&sell>=a.sellAt,'💰 Zona de venta',`${asset} a ${sell} ${fiat}: cumple tu meta de ganancia.`]]){
       if(!hit||Date.now()-(a[k]||0)<36e5)continue;
       const code=await sendPush(a.sub,{title,body:text});
