@@ -1,10 +1,22 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const PORT=Number(process.env.PORT||10000);
-// Funciona con los archivos dentro de public/ o sueltos en la raíz del repositorio.
-const PUB=path.join(__dirname,'public'),FLAT=!fs.existsSync(path.join(PUB,'index.html'));
-// Solo se sirven estos archivos.
-const FILES={'/index.html':'text/html; charset=utf-8','/sw.js':'text/javascript; charset=utf-8','/manifest.webmanifest':'application/manifest+json','/icons/icon-192.png':'image/png','/icons/icon-512.png':'image/png'};
+// v32: los archivos se buscan sueltos en la raíz del repositorio (como los subes a GitHub) y, si no están, en public/.
+const PUB=path.join(__dirname,'public'),zlib=require('node:zlib');
+const TXT='; charset=utf-8',FILES={'/index.html':'text/html'+TXT,'/sw.js':'text/javascript'+TXT,'/merge.js':'text/javascript'+TXT,'/manifest.webmanifest':'application/manifest+json','/icons/icon-192.png':'image/png','/icons/icon-512.png':'image/png','/bg.webp':'image/webp','/bg-m.webp':'image/webp','/gate.webp':'image/webp','/ban.webp':'image/webp','/feats.webp':'image/webp','/coins.webp':'image/webp','/coin.mp3':'audio/mpeg'};
+const where=p=>[path.join(__dirname,p),path.join(__dirname,path.basename(p)),path.join(PUB,p)].find(f=>fs.existsSync(f));
+let AXM=null;try{AXM=require(where('/merge.js'))}catch(e){console.error('Falta merge.js: sin él, dos celulares con la misma cuenta pueden pisarse los datos.')}
+// Se sirven comprimidos y con ETag: el celular solo baja la app cuando cambia.
+const statics=new Map();
+function serveFile(req,res,p){
+  let s=statics.get(p);
+  if(!s){const f=where(p);if(!f)return send(res,404,'text/plain','Not found');const buf=fs.readFileSync(f);
+    s={buf,gz:/text|json|javascript/.test(FILES[p])?zlib.gzipSync(buf,{level:9}):null,etag:'"'+crypto.createHash('sha1').update(buf).digest('base64url').slice(0,20)+'"'};statics.set(p,s)}
+  const h={'Content-Type':FILES[p],ETag:s.etag,'Cache-Control':/image|audio/.test(FILES[p])?'public, max-age=604800':'no-cache',Vary:'Accept-Encoding','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin'};
+  if(req.headers['if-none-match']===s.etag){res.writeHead(304,h);return res.end()}
+  const gz=s.gz&&/\bgzip\b/.test(req.headers['accept-encoding']||'');if(gz)h['Content-Encoding']='gzip';
+  res.writeHead(200,h);res.end(req.method==='HEAD'?undefined:gz?s.gz:s.buf);
+}
 // Precios P2P: consulta que usa la web de Binance (no es una API oficial y puede cambiar).
 const P2P=process.env.P2P_URL||'https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search',cache=new Map();
 async function side(asset,fiat,tradeType,bank,type){
@@ -26,7 +38,7 @@ async function side(asset,fiat,tradeType,bank,type){
   return{banks,ads:v.slice(0,10).map(({adv:a,advertiser:u={}})=>({n:String(u.nickName||'Anunciante').slice(0,30),u:String(u.userNo||''),p:num(a.price),min:num(a.minSingleTransAmount),max:num(a.dynamicMaxSingleTransAmount||a.maxSingleTransAmount),qty:num(a.surplusAmount),pay:(a.tradeMethods||[]).map(m=>m.tradeMethodName||m.identifier).filter(Boolean).slice(0,3).join(', '),orders:num(u.monthOrderCount),rate:num(u.monthFinishRate)})),price:s[Math.floor(s.length/2)],best:s[0],vol:Math.round(top.reduce((t,x)=>t+num(x.adv.surplusAmount),0))};
 }
 // Historial permanente en Upstash (el disco de Render Free se borra). Claves: variables de entorno.
-const DB=process.env.UPSTASH_REDIS_REST_URL,TOKEN=process.env.UPSTASH_REDIS_REST_TOKEN,hist=new Map(),MAX=8640; // 30 días
+const DB=process.env.UPSTASH_REDIS_REST_URL,TOKEN=process.env.UPSTASH_REDIS_REST_TOKEN,hist=new Map(),MAX=8640,last={},started=Date.now(); // 30 días
 let db=DB&&TOKEN?'conectando':'sin configurar';
 async function redis(...cmd){
   if(!DB||!TOKEN)return null;
@@ -35,12 +47,12 @@ async function redis(...cmd){
   catch(e){db='error '+e.message;return null}
 }
 async function load(){
-  for(const k of((await redis('SMEMBERS','pairs'))||[]).slice(0,20))hist.set(k,((await redis('LRANGE','hist:'+k,0,-1))||[]).map(x=>JSON.parse(x)));
+  for(const k of((await redis('SMEMBERS','pairs'))||[]).slice(0,20)){const h=((await redis('LRANGE','hist:'+k,0,-1))||[]).map(x=>JSON.parse(x));hist.set(k,h);if(h.length)last[k]=h.at(-1)[0]}
 }
 function record(k,row){
   const h=hist.get(k)||[];hist.set(k,h);
   if(h.length&&row[0]-h.at(-1)[0]<29e4)return;
-  h.push(row);if(h.length>MAX)h.shift();
+  last[k]=row[0];h.push(row);if(h.length>MAX)h.shift();
   if(h.length===1)redis('SADD','pairs',k);
   redis('RPUSH','hist:'+k,JSON.stringify(row)).then(()=>redis('LTRIM','hist:'+k,-MAX,-1));
 }
@@ -67,7 +79,10 @@ async function kv(...cmd){ // falla en voz alta: un error nunca se confunde con 
   const r=await fetch(DB,{method:'POST',headers:{Authorization:'Bearer '+TOKEN},body:JSON.stringify(cmd),signal:AbortSignal.timeout(8000)}),j=await r.json();
   if(!r.ok||j.error)throw Error('Upstash '+r.status);return j.result;
 }
-function body(req){return new Promise((ok,no)=>{let size=0;const c=[];req.on('data',d=>{size+=d.length;if(size>900000){no(Error('grande'));req.destroy()}else c.push(d)});req.on('end',()=>{try{ok(JSON.parse(Buffer.concat(c)))}catch(e){no(e)}});req.on('error',no)})}
+function body(req,max=900000){return new Promise((ok,no)=>{let size=0;const c=[];req.on('data',d=>{size+=d.length;if(size>max){no(Error('grande'));req.destroy()}else c.push(d)});req.on('end',()=>{try{ok(JSON.parse(Buffer.concat(c)))}catch(e){no(e)}});req.on('error',no)})}
+// Los datos se guardan comprimidos: caben unas 10 veces más operaciones.
+const pack=o=>'gz:'+zlib.gzipSync(JSON.stringify(o)).toString('base64'),unpack=x=>!x?null:x.startsWith('gz:')?JSON.parse(zlib.gunzipSync(Buffer.from(x.slice(3),'base64'))):JSON.parse(x);
+const newId=()=>String(Date.now()*100+Math.floor(Math.random()*100)),USER=/^[a-z0-9_.-]{3,30}$/;
 async function limit(key,max,secs){const c=await kv('INCR',key);if(c===1)await kv('EXPIRE',key,secs);return c>max}
 // Google: se verifica aquí la firma del token, a quién va dirigido y su vencimiento.
 const GID=process.env.GOOGLE_CLIENT_ID||'',CERTS=process.env.GOOGLE_CERTS_URL||'https://www.googleapis.com/oauth2/v3/certs';
@@ -100,14 +115,20 @@ async function sendPush(sub,msg){
   const r=await fetch(sub.endpoint,{method:'POST',headers:{Authorization:`vapid t=${jwt}, k=${pub}`,'Content-Encoding':'aes128gcm',TTL:'3600',Urgency:'high'},body:encrypt(sub,JSON.stringify(msg)),signal:AbortSignal.timeout(8000)});
   return r.status;
 }
+// Precio que marca "lo más barato" de los últimos 7 días (percentil), con el historial del servidor.
+function zoneOf(k,p){const h=(hist.get(k)||[]).filter(r=>Date.now()-r[0]<=7*864e5);if(h.length<100||h.at(-1)[0]-h[0][0]<864e5)return 0;const v=h.map(r=>r[1]).sort((a,b)=>a-b);return v[Math.floor((v.length-1)*p/100)]}
 async function checkAlerts(){
   const all=await kv('HGETALL','alerts')||[];
   for(let i=0;i<all.length;i+=2)try{
     const id=all[i],a=JSON.parse(all[i+1]),[asset,fiat]=a.pair.split('/'),d=await quote(asset,fiat),m=a.mode==='m';
-    const precios=o=>Object.values(o||{}).map(x=>x.p),C=precios(m?d.sellBanks:d.buyBanks),V=precios(m?d.buyBanks:d.sellBanks);
-    if(!C.length||!V.length)continue;
-    const buy=Math.min(...C),sell=Math.max(...V); // igual que el boletín: lo mejor entre todos los bancos
-    for(const[k,hit,title,text]of[['lastBuy',a.buyAt>0&&buy<=a.buyAt,'💰 Zona de compra',`${asset} a ${buy} ${fiat}, cerca de tu compra más baja.`],['lastSell',a.sellAt>0&&sell>=a.sellAt,'💰 Zona de venta',`${asset} a ${sell} ${fiat}: cumple tu meta de ganancia.`]]){
+    const C=(m?d.sellBanks:d.buyBanks)||{},V=(m?d.buyBanks:d.sellBanks)||{},buy=m?d.sell:d.buy,sell=Math.max(0,...Object.values(V).map(x=>x.p));
+    const bp=Number(a.bp)||0,sp=Number(a.sp)||0,fx=Number(a.fx)||0,t=Number(a.target)||0,cIn=p=>p*(1+bp/100)+fx,nOut=p=>p*(1-sp/100)-fx,f=x=>Math.round(x*100)/100;
+    const zone=a.near>0?zoneOf(a.pair,a.near):0;let best=null;
+    // Oportunidad: en un mismo banco, publicar compra y venta un centavo mejor que el primero y ganar la meta después de comisiones.
+    for(const k of Object.keys(C))if(V[k]){const b=C[k].p+.01,s=V[k].p-.01,pc=(nOut(s)-cIn(b))/cIn(b)*100;if(s>b&&(!best||pc>best.pc))best={k,b,s,pc}}
+    for(const[k,hit,title,text]of[['lastBuy',zone>0&&buy<=zone,'💰 Zona de compra',`${asset} a ${f(buy)} ${fiat}: entre el ${a.near}% más barato de los últimos 7 días.`],
+      ['lastSell',a.sellAt>0&&sell>=a.sellAt,'💰 Zona de venta',`${asset} a ${f(sell)} ${fiat}: cumple tu meta de ganancia.`],
+      ['lastOpp',!!a.opp&&t>0&&!!best&&best.pc>=t,'💡 Oportunidad',best?`En ${best.k}: compra a ${f(best.b)} y vende a ${f(best.s)}, ${f(best.pc)}% neto.`:'']]){
       if(!hit||Date.now()-(a[k]||0)<36e5)continue;
       const code=await sendPush(a.sub,{title,body:text});
       if(code===404||code===410){await kv('HDEL','alerts',id);break}
@@ -115,6 +136,7 @@ async function checkAlerts(){
     }
   }catch(e){console.error('alerta',e.message)}
 }
+ready.then(()=>setTimeout(()=>checkAlerts().catch(()=>{}),20000));
 setInterval(()=>checkAlerts().catch(()=>{}),120000);
 async function account(req,res,p){
   const out=(code,o)=>send(res,code,'application/json',JSON.stringify(o));
@@ -132,6 +154,7 @@ async function account(req,res,p){
         if(Number(await kv('GET',fail))>=10)return out(429,{error:'Demasiados intentos. Espera 15 minutos.'});
         const rec=JSON.parse(await kv('GET','user:'+u)||'null');
         if(!rec||!crypto.timingSafeEqual(Buffer.from(rec.hash,'hex'),await scrypt(pw,rec.salt,64))){await limit(fail,10,900);return out(401,{error:'Usuario o contraseña incorrectos.'})}
+        if(rec.off)return out(403,{error:'Tu cuenta está desactivada. Habla con el dueño del negocio.'});
       }
       const token=crypto.randomBytes(32).toString('hex');await kv('SET','sess:'+token,u,'EX',2592000);
       return out(200,{token,user:u});
@@ -144,14 +167,20 @@ async function account(req,res,p){
     }
     const token=(req.headers.authorization||'').slice(7),u=/^[0-9a-f]{64}$/.test(token)&&await kv('GET','sess:'+token);
     if(!u)return out(401,{error:'Inicia sesión.'});
+    const rec=u.startsWith('g:')?null:JSON.parse(await kv('GET','user:'+u)||'null');
+    if(rec?.off)return out(401,{error:'Tu cuenta está desactivada.'});
     if(p==='/api/logout'&&req.method==='POST'){await kv('DEL','sess:'+token);return out(200,{})}
-    if(p==='/api/data'&&req.method==='GET')return out(200,JSON.parse(await kv('GET','data:'+u)||'{"v":0,"data":{}}'));
+    if(p==='/api/data'&&req.method==='GET'){const since=new URL(req.url,'http://x').searchParams.get('v');
+      if(since!==null&&Number(await kv('GET','ver:'+u))===Number(since))return out(200,{v:Number(since),same:true});
+      return out(200,unpack(await kv('GET','data:'+u))||{v:0,data:{}})}
     if(p==='/api/data'&&req.method==='PUT'){
-      const{v,data}=await body(req);if(!data||typeof data!=='object')return out(400,{error:'datos no válidos'});
+      const{v,data}=await body(req,6e6);if(!data||typeof data!=='object')return out(400,{error:'datos no válidos'});
       const job=(locks.get(u)||Promise.resolve()).catch(()=>{}).then(async()=>{
-        const cur=JSON.parse(await kv('GET','data:'+u)||'{"v":0}');
-        if(cur.v!==v)return out(409,{error:'Hay cambios de otro equipo.'});
-        await kv('SET','data:'+u,JSON.stringify({v:v+1,data}));out(200,{v:v+1});
+        const cur=unpack(await kv('GET','data:'+u))||{v:0,data:{}};
+        if(cur.v===v){await kv('SET','data:'+u,pack({v:v+1,data}));await kv('SET','ver:'+u,String(v+1));return out(200,{v:v+1})}
+        // Otro celular guardó antes: se juntan los dos sin perder nada.
+        if(!AXM)return out(409,{error:'Hay cambios de otro equipo.'});
+        const merged=AXM.mergeData(cur.data,data);await kv('SET','data:'+u,pack({v:cur.v+1,data:merged}));await kv('SET','ver:'+u,String(cur.v+1));out(200,{v:cur.v+1,data:merged,merged:true});
       });
       locks.set(u,job);return await job;
     }
@@ -162,9 +191,48 @@ async function account(req,res,p){
       if(req.method==='DELETE'){await kv('HDEL','alerts',id);return out(200,{})}
       if(req.method==='POST'&&/^[A-Z0-9]{2,6}\/[A-Z0-9]{2,6}$/.test(rules?.pair)){
         const old=JSON.parse(await kv('HGET','alerts',id)||'{}');
-        await kv('HSET','alerts',id,JSON.stringify({u,sub:{endpoint:sub.endpoint,keys:sub.keys},pair:rules.pair,mode:rules.mode,buyAt:Number(rules.buyAt)||0,sellAt:Number(rules.sellAt)||0,lastBuy:old.lastBuy,lastSell:old.lastSell}));
+        const num=(x,lo,hi)=>Math.min(hi,Math.max(lo,Number(x)||0));
+        await kv('HSET','alerts',id,JSON.stringify({u,sub:{endpoint:sub.endpoint,keys:sub.keys},pair:rules.pair,mode:rules.mode,sellAt:num(rules.sellAt,0,1e9),near:num(rules.near,0,50),target:num(rules.target,0,100),bp:num(rules.bp,0,50),sp:num(rules.sp,0,50),fx:num(rules.fx,0,1e6),opp:!!rules.opp,lastBuy:old.lastBuy,lastSell:old.lastSell,lastOpp:old.lastOpp}));
         return out(200,{});
       }
+    }
+    // Equipo: el dueño crea cuentas para sus empleados, les recarga USDT o pesos y les paga su comisión.
+    if(p==='/api/me'&&req.method==='GET'){
+      if(!rec?.boss){const t=unpack(await kv('GET','team:'+u))||{emps:{}};return out(200,{user:u,boss:null,emps:Object.keys(t.emps||{}).length})}
+      const t=unpack(await kv('GET','team:'+rec.boss))||{emps:{},pays:[],funds:[]},e=(t.emps||{})[u]||{};
+      return out(200,{user:u,boss:rec.boss,name:e.name||u,pct:Number(e.pct)||0,pays:(t.pays||[]).filter(x=>x.u===u),funds:(t.funds||[]).filter(x=>x.u===u)});
+    }
+    if(p==='/api/team'){
+      if(rec?.boss)return out(403,{error:'Solo el dueño ve el equipo.'});
+      const key='team:'+u,read=async()=>({emps:{},pays:[],funds:[],...(unpack(await kv('GET',key))||{})});
+      if(req.method==='GET'){const t=await read(),emps=[];
+        for(const x of Object.keys(t.emps).slice(0,20)){const r=JSON.parse(await kv('GET','user:'+x)||'null');emps.push({user:x,...t.emps[x],off:!!r?.off,data:unpack(await kv('GET','data:'+x))||{v:0,data:{}}})}
+        return out(200,{emps,pays:t.pays,funds:t.funds})}
+      if(req.method!=='POST')return out(405,{error:'No permitido'});
+      const q=await body(req),emp=String(q.user||'').trim().toLowerCase(),note=String(q.note||'').slice(0,80);
+      const job=(locks.get(key)||Promise.resolve()).catch(()=>{}).then(async()=>{
+        const t=await read(),mine=emp in t.emps,er=mine?JSON.parse(await kv('GET','user:'+emp)||'null'):null;
+        if(q.op==='add'){
+          const pw=String(q.pass||'');if(!USER.test(emp)||pw.length<8||pw.length>100)return out(400,{error:'Usuario de 3 a 30 letras o números, y contraseña de 8 o más.'});
+          if(Object.keys(t.emps).length>=20)return out(400,{error:'Máximo 20 empleados.'});
+          const salt=crypto.randomBytes(16).toString('hex'),hash=(await scrypt(pw,salt,64)).toString('hex');
+          if(!await kv('SET','user:'+emp,JSON.stringify({salt,hash,boss:u}),'NX'))return out(409,{error:'Ese usuario ya existe. Elige otro.'});
+          t.emps[emp]={name:String(q.name||emp).slice(0,40),pct:Math.min(90,Math.max(0,Number(q.pct)||0)),t:new Date().toISOString()};
+        }else if(!mine&&q.op!=='undo')return out(404,{error:'Ese empleado no es de tu equipo.'});
+        else if(q.op==='pct')t.emps[emp].pct=Math.min(90,Math.max(0,Number(q.pct)||0));
+        else if(q.op==='name')t.emps[emp].name=String(q.name||emp).slice(0,40);
+        else if(q.op==='pass'||q.op==='off'){if(!er||er.boss!==u)return out(404,{error:'No encontrado'});
+          if(q.op==='pass'){const pw=String(q.pass||'');if(pw.length<8||pw.length>100)return out(400,{error:'Contraseña de 8 o más.'});er.salt=crypto.randomBytes(16).toString('hex');er.hash=(await scrypt(pw,er.salt,64)).toString('hex')}else er.off=!!q.off;
+          await kv('SET','user:'+emp,JSON.stringify(er))}
+        else if(q.op==='pay'){const v=Number(q.v);if(!(v>0&&v<1e9))return out(400,{error:'Monto no válido.'});t.pays.push({id:newId(),u:emp,t:new Date().toISOString(),v,note})}
+        else if(q.op==='fund'){const kind=q.kind==='dop'?'dop':'usdt',qty=Number(q.qty),cost=Number(q.cost),v=Number(q.v),pair=/^[A-Z0-9]{2,6}\/[A-Z0-9]{2,6}$/.test(q.pair)?q.pair:'USDT/DOP';
+          if(kind==='usdt'?!(qty>0&&cost>0&&qty<1e9&&cost<1e9):!(v>0&&v<1e9))return out(400,{error:'Monto no válido.'});
+          t.funds.push({id:/^\d{10,20}$/.test(q.id)?q.id:newId(),u:emp,t:new Date().toISOString(),kind,qty:kind==='usdt'?qty:0,cost:kind==='usdt'?cost:0,v:kind==='dop'?v:qty*cost,pair,note})}
+        else if(q.op==='undo'){t.pays=t.pays.filter(x=>x.id!==q.id);t.funds=t.funds.filter(x=>x.id!==q.id)}
+        else return out(400,{error:'Acción no válida.'});
+        t.pays=t.pays.slice(-5000);t.funds=t.funds.slice(-5000);await kv('SET',key,pack(t));out(200,{ok:true});
+      });
+      locks.set(key,job);return await job;
     }
     out(404,{error:'No encontrado'});
   }catch(e){console.error(e.message);out(503,{error:'No se pudo conectar con la base de datos.'})}
@@ -172,10 +240,10 @@ async function account(req,res,p){
 http.createServer((req,res)=>{
   const route=req.url.split('?')[0];
   if(route==='/api/config')return send(res,200,'application/json',JSON.stringify({google:GID}));
-  if(['/api/register','/api/login','/api/logout','/api/data','/api/google','/api/push'].includes(route))return account(req,res,route);
+  if(['/api/register','/api/login','/api/logout','/api/data','/api/google','/api/push','/api/me','/api/team'].includes(route))return account(req,res,route);
   if(req.method!=='GET'&&req.method!=='HEAD')return send(res,405,'text/plain','Method not allowed');
   let p=req.url.split('?')[0];
-  if(p==='/healthz'||p==='/api/health')return send(res,200,'application/json',JSON.stringify({ok:true,db,service:'analytix-p2p-control',timestamp:new Date().toISOString()}));
+  if(p==='/healthz'||p==='/api/health')return send(res,200,'application/json',JSON.stringify({ok:true,db,service:'analytix-p2p-control',version:32,awakeSince:new Date(started).toISOString(),lastSample:last,timestamp:new Date().toISOString()}));
   if(p==='/api/p2p'||p==='/api/history'){
     const q=new URLSearchParams(req.url.split('?')[1]),asset=q.get('asset'),fiat=q.get('fiat'),ok=/^[A-Z0-9]{2,6}$/;
     if(!ok.test(asset)||!ok.test(fiat))return send(res,400,'application/json','{"ok":false,"error":"par no válido"}');
@@ -188,6 +256,5 @@ http.createServer((req,res)=>{
   }
   if(p==='/')p='/index.html';
   if(!Object.hasOwn(FILES,p))return send(res,404,'text/plain','Not found');
-  const file=FLAT?path.join(__dirname,path.basename(p)):path.join(PUB,p);
-  fs.readFile(file,(e,d)=>e?send(res,404,'text/plain','Not found'):send(res,200,FILES[p],d));
+  try{serveFile(req,res,p)}catch(e){send(res,500,'text/plain','Error')}
 }).listen(PORT,'0.0.0.0');

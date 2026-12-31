@@ -1,0 +1,45 @@
+ANALYTIX P2P v32 · Silk Software
+==================================
+
+QUÉ TRAE
+- La app pesa 91 KB comprimida (antes 1.2 MB). Las fotos y el sonido van aparte y el celular los guarda.
+- Dos celulares con la misma cuenta ya no se pisan: lo de los dos se junta solo. Cada 45 segundos
+  la app trae lo que guardó el otro celular.
+- Ya no se traba con miles de operaciones (el guardado en la nube va comprimido).
+- Comisión de Binance al comprar, y el cargo fijo del banco, ahora cuentan en el precio mínimo,
+  el boletín, la estrategia y los avisos.
+- "Detalle de cada venta" y "Estrategia sugerida" se actualizan al guardar, aunque Binance no responda.
+- Aviso de compra nuevo: cuando el precio está entre el 20% más barato de los últimos 7 días
+  (se cambia en Más → Tu cuenta).
+- Precio para quedar primero en cada banco (Inicio, debajo de "Mejor tasa por banco") y aviso de
+  oportunidad cuando comprar y vender en un mismo banco pasa tu meta.
+- Mejores horas del día (pestaña Mercado), con 3 días de precios o más.
+- Mi equipo (Más): creas la cuenta de cada empleado con su % de comisión, le recargas USDT (salen de
+  tus lotes a lo que te costaron), le entregas pesos, le pagas su comisión y ves su ganancia, lo que
+  le debes y su cuadre. El empleado entra en esta misma app con su usuario y ve "Mi trabajo".
+- Clientes (Más): apodo de Binance en cada compra y venta, notas y lista de bloqueados.
+  La app avisa antes de guardar una operación con un bloqueado.
+- Cierre del día por WhatsApp (Más → Reportes).
+- Si el servidor no responde, el botón "Seguir sin cuenta" deja usar la app en ese celular.
+
+CÓMO SUBIRLO (todo suelto en la raíz del repo, sin carpetas)
+1. Abre tu repo de Analytix en GitHub: https://github.com
+   Toca "Add file" → "Upload files" y arrastra los 12 archivos de este zip.
+   Si GitHub pregunta, reemplaza los que ya existen. Toca "Commit changes".
+2. Render vuelve a publicar solo: https://dashboard.render.com → analytix-p2p-control → Events.
+   No cambia nada: el Start Command sigue siendo  node server.js  y las variables de Upstash
+   y Google son las mismas. No hay variables nuevas.
+3. Abre la app y entra con tu cuenta. Tus datos de la v31 siguen ahí.
+
+AVISOS CON LA APP CERRADA
+Los avisos que llegan con la app cerrada los manda el servidor. En el plan gratis de Render el
+servidor se apaga a los 15 minutos sin visitas, y las 750 horas gratis del mes se reparten entre
+todos tus servicios gratis. Mientras esté apagado no hay avisos con la app cerrada y el historial
+de precios queda con huecos. Con la app abierta, los avisos y el sonido funcionan siempre.
+Para que funcionen las 24 horas, este servicio necesita un plan pagado de Render (Starter).
+
+NO VERIFICADO
+- No pude probar contra Binance de verdad (desde donde trabajo está bloqueado). Lo probé con un
+  Binance y un Upstash de prueba en mi computadora.
+- No probé un aviso real en un celular ni el instalador de la app (service worker).
+- manifest.webmanifest y los íconos no venían en tu zip: siguen siendo los que tienes en el repo.
