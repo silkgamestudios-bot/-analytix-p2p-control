@@ -13,7 +13,7 @@ async function side(asset,fiat,tradeType){
   const v=((await r.json()).data||[]).filter(x=>Number(x?.adv?.price)>0).slice(0,5);
   if(!v.length)throw Error('sin anuncios para '+asset+'/'+fiat);
   const s=v.map(x=>Number(x.adv.price)).sort((a,b)=>a-b);
-  return{price:s[Math.floor(s.length/2)],vol:Math.round(v.reduce((t,x)=>t+(Number(x.adv.surplusAmount)||0),0))};
+  return{price:s[Math.floor(s.length/2)],best:tradeType==='BUY'?s[0]:s.at(-1),vol:Math.round(v.reduce((t,x)=>t+(Number(x.adv.surplusAmount)||0),0))};
 }
 // Historial permanente en Upstash (el disco de Render Free se borra). Claves: variables de entorno.
 const DB=process.env.UPSTASH_REDIS_REST_URL,TOKEN=process.env.UPSTASH_REDIS_REST_TOKEN,hist=new Map(),MAX=8640; // 30 días
@@ -42,12 +42,74 @@ function quote(asset,fiat){
   if(c&&Date.now()-c.at<30000)return c.data;
   if(cache.size>200)cache.clear();
   // BUY = anuncios donde se compra; SELL = anuncios donde se vende.
-  const data=Promise.all([side(asset,fiat,'BUY'),side(asset,fiat,'SELL')]).then(([b,s])=>{record(k,[Date.now(),s.price,b.price,s.vol,b.vol]);return{ok:true,buy:b.price,sell:s.price,sv:s.vol,bv:b.vol,at:new Date().toISOString()}});
+  const data=Promise.all([side(asset,fiat,'BUY'),side(asset,fiat,'SELL')]).then(([b,s])=>{record(k,[Date.now(),s.price,b.price,s.vol,b.vol]);return{ok:true,buy:b.price,sell:s.price,bestBuy:b.best,bestSell:s.best,sv:s.vol,bv:b.vol,at:new Date().toISOString()}});
   cache.set(k,{at:Date.now(),data});data.catch(()=>cache.delete(k));
   return data;
 }
-function send(res,code,type,body){res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer'});res.end(body)}
+function send(res,code,type,body){res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin'});res.end(body)}
+// Cuentas: contraseña con scrypt, sesiones de 30 días y datos por usuario en Upstash.
+const crypto=require('node:crypto'),{promisify}=require('node:util'),scrypt=promisify(crypto.scrypt),locks=new Map();
+async function kv(...cmd){ // falla en voz alta: un error nunca se confunde con "no hay datos"
+  if(!DB||!TOKEN)throw Error('sin base de datos');
+  const r=await fetch(DB,{method:'POST',headers:{Authorization:'Bearer '+TOKEN},body:JSON.stringify(cmd),signal:AbortSignal.timeout(8000)}),j=await r.json();
+  if(!r.ok||j.error)throw Error('Upstash '+r.status);return j.result;
+}
+function body(req){return new Promise((ok,no)=>{let size=0;const c=[];req.on('data',d=>{size+=d.length;if(size>900000){no(Error('grande'));req.destroy()}else c.push(d)});req.on('end',()=>{try{ok(JSON.parse(Buffer.concat(c)))}catch(e){no(e)}});req.on('error',no)})}
+async function limit(key,max,secs){const c=await kv('INCR',key);if(c===1)await kv('EXPIRE',key,secs);return c>max}
+// Google: se verifica aquí la firma del token, a quién va dirigido y su vencimiento.
+const GID=process.env.GOOGLE_CLIENT_ID||'',CERTS=process.env.GOOGLE_CERTS_URL||'https://www.googleapis.com/oauth2/v3/certs';
+async function google(jwt){
+  const[h,p,sig]=String(jwt).split('.'),dec=x=>JSON.parse(Buffer.from(x,'base64url'));
+  const head=dec(h),c=dec(p),{keys}=await(await fetch(CERTS,{signal:AbortSignal.timeout(8000)})).json(),jwk=keys.find(k=>k.kid===head.kid);
+  if(!GID||head.alg!=='RS256'||!jwk||!crypto.verify('RSA-SHA256',Buffer.from(h+'.'+p),crypto.createPublicKey({key:jwk,format:'jwk'}),Buffer.from(sig,'base64url')))return null;
+  return c.aud===GID&&['accounts.google.com','https://accounts.google.com'].includes(c.iss)&&c.exp*1000>Date.now()&&c.sub?c:null;
+}
+async function account(req,res,p){
+  const out=(code,o)=>send(res,code,'application/json',JSON.stringify(o));
+  try{
+    if(req.method==='POST'&&(p==='/api/register'||p==='/api/login')){
+      const{user,pass}=await body(req),u=String(user||'').trim().toLowerCase(),pw=String(pass||'');
+      if(!/^[a-z0-9_.-]{3,30}$/.test(u)||pw.length<8||pw.length>100)return out(400,{error:'Usuario de 3 a 30 letras o números, y contraseña de 8 o más.'});
+      const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress).split(',').at(-1).trim();
+      if(p==='/api/register'){
+        if(await limit('reg:'+ip,5,3600))return out(429,{error:'Demasiados registros. Espera una hora.'});
+        const salt=crypto.randomBytes(16).toString('hex'),hash=(await scrypt(pw,salt,64)).toString('hex');
+        if(!await kv('SET','user:'+u,JSON.stringify({salt,hash}),'NX'))return out(409,{error:'Ese usuario ya existe.'});
+      }else{
+        const fail='fail:'+u+':'+ip;
+        if(Number(await kv('GET',fail))>=10)return out(429,{error:'Demasiados intentos. Espera 15 minutos.'});
+        const rec=JSON.parse(await kv('GET','user:'+u)||'null');
+        if(!rec||!crypto.timingSafeEqual(Buffer.from(rec.hash,'hex'),await scrypt(pw,rec.salt,64))){await limit(fail,10,900);return out(401,{error:'Usuario o contraseña incorrectos.'})}
+      }
+      const token=crypto.randomBytes(32).toString('hex');await kv('SET','sess:'+token,u,'EX',2592000);
+      return out(200,{token,user:u});
+    }
+    if(p==='/api/google'&&req.method==='POST'){
+      const c=await google((await body(req)).credential).catch(()=>null);
+      if(!c)return out(401,{error:'No se pudo verificar tu cuenta de Google.'});
+      const token=crypto.randomBytes(32).toString('hex');await kv('SET','sess:'+token,'g:'+c.sub,'EX',2592000);
+      return out(200,{token,user:'g:'+c.sub,name:c.email||c.name});
+    }
+    const token=(req.headers.authorization||'').slice(7),u=/^[0-9a-f]{64}$/.test(token)&&await kv('GET','sess:'+token);
+    if(!u)return out(401,{error:'Inicia sesión.'});
+    if(p==='/api/logout'&&req.method==='POST'){await kv('DEL','sess:'+token);return out(200,{})}
+    if(p==='/api/data'&&req.method==='GET')return out(200,JSON.parse(await kv('GET','data:'+u)||'{"v":0,"data":{}}'));
+    if(p==='/api/data'&&req.method==='PUT'){
+      const{v,data}=await body(req);if(!data||typeof data!=='object')return out(400,{error:'datos no válidos'});
+      const job=(locks.get(u)||Promise.resolve()).catch(()=>{}).then(async()=>{
+        const cur=JSON.parse(await kv('GET','data:'+u)||'{"v":0}');
+        if(cur.v!==v)return out(409,{error:'Hay cambios de otro equipo.'});
+        await kv('SET','data:'+u,JSON.stringify({v:v+1,data}));out(200,{v:v+1});
+      });
+      locks.set(u,job);return await job;
+    }
+    out(404,{error:'No encontrado'});
+  }catch(e){console.error(e.message);out(503,{error:'No se pudo conectar con la base de datos.'})}
+}
 http.createServer((req,res)=>{
+  const route=req.url.split('?')[0];
+  if(route==='/api/config')return send(res,200,'application/json',JSON.stringify({google:GID}));
+  if(['/api/register','/api/login','/api/logout','/api/data','/api/google'].includes(route))return account(req,res,route);
   if(req.method!=='GET'&&req.method!=='HEAD')return send(res,405,'text/plain','Method not allowed');
   let p=req.url.split('?')[0];
   if(p==='/healthz'||p==='/api/health')return send(res,200,'application/json',JSON.stringify({ok:true,db,service:'analytix-p2p-control',timestamp:new Date().toISOString()}));

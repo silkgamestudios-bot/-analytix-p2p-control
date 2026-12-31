@@ -20,7 +20,20 @@ small{display:block;color:#848e9c;font-size:11px}.out{margin-top:12px;border:1px
 .panel,.metric{background:#181a20}
 @media(max-width:600px){nav.tabs{position:fixed;left:0;right:0;bottom:0;margin:0;gap:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));background:#181a20;border-top:1px solid #2b3139;z-index:50}
 nav.tabs button,nav.tabs button.on{background:none;border:0;color:#848e9c}nav.tabs button.on{color:#f0b90b}nav.tabs button{padding:9px 2px;font-size:12px}
-.app{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}}</style></head><body>
+.app{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}}</style><style>
+.app{width:100%;margin:0 auto}
+@media(max-width:899px){input,select{font-size:16px}button,input,select{min-height:44px}nav.tabs button{min-width:0}.app{padding-left:10px;padding-right:10px}}
+@media(min-width:900px){.app{max-width:1200px;padding-left:24px;padding-right:24px}
+#home.on,#mkt.on,#more.on{display:grid;gap:14px;align-items:start}
+#home>*,#mkt>*,#more>*{min-width:0;margin:0}
+#home.on{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+#home>.panel:nth-child(1){grid-area:1/1}#home>.panel:nth-child(2){grid-area:1/2/3/3}#home>.panel:nth-child(3){grid-area:2/1}#home>.cards{grid-column:1/-1}
+#home #chart{height:380px}
+#mkt.on{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}#mkt>.panel:first-child{grid-area:1/1}#mc{height:420px!important}
+#more.on{grid-template-columns:repeat(3,minmax(0,1fr))}
+#buy,#sell,#hist{max-width:680px;margin:0 auto}}
+</style>
+</head><body>
 <main class="app">
 <header class="top"><div class="brand"><img src="icons/icon-192.png" alt="Logo Analytix"><div><strong>ANALYTIX <span class="gold-text">P2P CONTROL</span></strong><small>FINANCIAL INTELLIGENCE &amp; TRADING ANALYTICS</small></div></div><button class="btn" id="inst" hidden>Instalar app</button></header>
 <div class="money"><label>Tu moneda local<select id="fiat"></select></label><label>Cripto<select id="coin"></select></label></div>
@@ -39,8 +52,8 @@ nav.tabs button,nav.tabs button.on{background:none;border:0;color:#848e9c}nav.ta
 <label>Monto<input id="bAmt" type="number" step="any"></label>
 <label>Precio por 1 <span class="a"></span><input id="bPrice" type="number" step="any"></label>
 <label>Comisión o gasto (<span class="f"></span>)<input id="bFee" type="number" step="any" placeholder="0"><small>Lo que te costó pagar: cargo del banco o impuesto por transferencia <span id="rd">(en RD suele ser 0.15%)</span>. Si no pagaste nada, déjalo vacío. Anotarlo evita que la ganancia salga inflada.</small></label>
-<label>Nota<input id="bNote" placeholder="Banco, cliente, orden"></label><div class="out" id="bPrev"></div>
-<button class="go" id="bSave">Guardar compra</button><small>La fecha y hora se guardan solas: registra al momento.</small></div></section>
+<label>Fecha y hora (vacío = ahora)<input id="bDate" type="datetime-local"></label><label>Nota<input id="bNote" placeholder="Banco, cliente, orden"></label><div class="out" id="bPrev"></div>
+<button class="go" id="bSave">Guardar compra</button></div></section>
 <section id="sell"><div class="panel"><h2 id="sTitle">Registrar venta</h2>
 <label>Vender de<select id="sLot"></select><small>"Automático" descuenta primero tu compra más vieja.</small></label>
 <label>Escribir en<select id="sMode"><option value="f">Dinero recibido (moneda local)</option><option value="a">Cantidad de cripto</option></select></label>
@@ -48,13 +61,14 @@ nav.tabs button,nav.tabs button.on{background:none;border:0;color:#848e9c}nav.ta
 <label>Precio por 1 <span class="a"></span><input id="sPrice" type="number" step="any"></label><button id="all">Vender todo</button>
 <label>Comisión o gasto (<span class="f"></span>)<input id="sFee" type="number" step="any" placeholder="0"><small>Cargo de banco por recibir o mover el dinero. Si no hubo, déjalo vacío.</small></label>
 <label>Comisión de Binance (<span class="a"></span>)<input id="sFeeQ" type="number" step="any" placeholder="0"><small>Aparece en el detalle de la orden. Se descuenta además de lo vendido.</small></label>
-<label>Nota<input id="sNote"></label><div class="out" id="sPrev"></div><button class="go" id="sSave">Guardar venta</button></div></section>
+<label>Fecha y hora (vacío = ahora)<input id="sDate" type="datetime-local"></label><label>Nota<input id="sNote"></label><div class="out" id="sPrev"></div><button class="go" id="sSave">Guardar venta</button></div></section>
 <section id="hist"><div class="panel"><h2>Historial</h2><div id="list"></div></div></section>
 <section id="more"><div class="panel"><h2>Análisis</h2><div id="ana"></div></div>
 <div class="panel"><h2>Reportes</h2><label>Periodo<select id="rPer"><option value="1">Hoy</option><option value="7">7 días</option><option value="30">30 días</option></select></label>
 <label class="row"><span>Ocultar montos (solo %)</span><input type="checkbox" id="rHide" checked style="width:auto"></label><button class="go" id="img">Imagen para estado de WhatsApp</button><button class="go" id="csv">Descargar Excel (CSV)</button></div>
 <div class="panel"><h2>Ajustes</h2><label>Capital inicial<input id="capital" type="number" step="any"><small>El dinero con el que empezaste.</small></label>
 <label>Ganancia que quieres por venta (%)<input id="target" type="number" step="any"></label>
+<label>Comisiones al vender (%)<input id="sellFee" type="number" step="any" min="0"><small>Binance más banco. Se descuenta al calcular a cuánto vender.</small></label>
 <label>Reinvertir (%)<input id="reinvest" type="number" min="0" max="100"><small>El resto de la ganancia se muestra como retiro sugerido.</small></label>
 <button class="go" id="bak">Guardar copia de seguridad</button><button class="go" id="imp">Restaurar copia</button><input type="file" id="file" accept=".json" hidden></div></section>
 </main>
@@ -75,7 +89,7 @@ const fmt=(v,d=2)=>n(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumF
 let P=localStorage.ax_pair||'USDT/DOP',A,F,B,LOCK=false,edit=null,tf=86400,chart,cs,vs,buckets=new Map();
 const money=v=>(F==='DOP'?'RD$':F+' ')+fmt(v),stable=()=>/USD|DAI/.test(A),qf=q=>fmt(q,stable()?2:6)+' '+A,dust=()=>stable()?.01:1e-7;
 const when=t=>new Date(t).toLocaleString('es-DO',{dateStyle:'short',timeStyle:'short'});
-const blank=()=>({v:2,lots:[],sales:[],market:{},log:[],set:{capital:0,target:2,reinvest:70}});
+const blank=()=>({v:2,lots:[],sales:[],market:{},log:[],set:{capital:0,target:2,reinvest:70,sellFee:0}});
 function fix(o){
   if(!o||!Array.isArray(o.lots)||!Array.isArray(o.sales))throw 0;
   if(o.v!==2){const s=o.settings||{};o={v:2,market:{},log:o.market||[],set:{capital:n(s.initialCapital),target:s.targetMargin??2,reinvest:s.reinvestPct??70},
@@ -89,7 +103,7 @@ function load(){
   try{const raw=localStorage.getItem('ax2_'+P)||(P==='USDT/DOP'&&localStorage.getItem('analytix_p2p_control_v1'));B=raw?fix(JSON.parse(raw)):blank()}
   catch{B=blank();LOCK=true;alert('No pude leer tus datos. No se borró nada; no se guardará hasta que restaures una copia.')}
   $('mSell').value=B.market.sell||'';$('mBuy').value=B.market.buy||'';
-  for(const k of['capital','target','reinvest'])$(k).value=B.set[k];
+  for(const k of['capital','target','reinvest','sellFee'])$(k).value=B.set[k]??0;
 }
 function save(){if(LOCK)return alert('Guardado bloqueado: restaura una copia primero.');try{localStorage.setItem('ax2_'+P,JSON.stringify(B))}catch{alert('No se pudo guardar. Libera espacio.')}render()}
 const unit=l=>l.price+l.fee/l.qty;
@@ -97,7 +111,9 @@ const rem=(l,skip)=>Math.max(0,l.qty-B.sales.filter(s=>s.id!==skip).reduce((t,s)
 const cost=s=>s.alloc.reduce((t,[i,q])=>{const l=B.lots.find(x=>x.id===i);return t+(l?q*unit(l):0)},0),profit=s=>s.amt-s.fee-cost(s);
 const open=skip=>B.lots.filter(l=>rem(l,skip)>=dust()).sort((a,b)=>new Date(a.t)-new Date(b.t));
 const nextId=(a,p)=>p+(Math.max(0,...a.map(x=>+x.id.slice(1)))+1);
-const picked=()=>open(edit?.id).filter(l=>$('sLot').value==='FIFO'||l.id===$('sLot').value);
+const local=t=>{const d=new Date(t);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
+const stamp=id=>{const v=$(id).value;return edit&&(!v||v===local(edit.t))?edit.t:v?new Date(v).toISOString():new Date().toISOString()};
+const picked=()=>open(edit?.id).filter(l=>Date.parse(l.t)<=Date.parse(stamp('sDate'))+6e4&&($('sLot').value==='FIFO'||l.id===$('sLot').value));
 function sellData(){
   const price=n($('sPrice').value),x=n($('sAmt').value),f=$('sMode').value==='f',qty=f?(price?x/price:0):x,amt=f?x:x*price,fee=n($('sFee').value),feeQ=n($('sFeeQ').value),alloc=[];
   let need=qty+feeQ,c=0;
@@ -111,9 +127,9 @@ function preview(){
   $('sPrev').textContent=!s.qty||!s.price?'Disponible: '+qf(picked().reduce((t,l)=>t+rem(l,edit?.id),0)):s.short?'No tienes tanto disponible.':`Vendes ${qf(s.qty)} por ${money(s.amt)}. Ganancia: ${money(s.net)} (${fmt(s.c?s.net/s.c*100:0)}%)`;
 }
 function calc(){
-  const sell=n($('mSell').value),buy=n($('mBuy').value),t=n(B.set.target);
+  const sell=n($('mSell').value),buy=n($('mBuy').value),t=n(B.set.target),c=Math.min(50,n(B.set.sellFee))/100;
   let h=sell&&buy?`<div class="out">Recomprar y vender hoy deja <b>${fmt((sell-buy)/buy*100)}%</b> antes de comisiones.</div>`:'';
-  for(const l of open()){const u=unit(l),r=rem(l),g=sell-u,pc=g/u*100,goal=u*(1+t/100);
+  for(const l of open()){const u=unit(l),r=rem(l),g=sell*(1-c)-u,pc=g/u*100,goal=u*(1+t/100)/(1-c);
     h+=`<div class="out"><b>${l.id}: ${qf(r)}</b> (te costó ${fmt(u)})<br>`+(sell?`Ganas <b class="${g>0?'up':'dn'}">${fmt(pc)}%</b>: ${money(g)} por cada ${A}, ${money(g*r)} en el lote.<br>${pc>=t?'✅ Buen momento: cumple tu meta.':g>0?'🟡 Ganas, pero menos que tu meta.':'⛔ Espera: ahora perderías.'}<br>`:'')+`Para ganar ${fmt(t)}% vende a <b>${money(goal)}</b> o más.</div>`}
   $('calc').innerHTML=h||'<div class="out">Registra una compra y aquí verás a cuánto vender.</div>';
 }
@@ -130,9 +146,9 @@ function analysis(){
   (best.length?`<div class="li">Mejores horas por ganancia:<br>${best.map(([k,a])=>`${k}:00, ${fmt(margin(a))}% (${a.length} venta${a.length===1?'':'s'})`).join('<br>')}</div><div class="li">Hora en que más vendes: ${busy[0]}:00</div><div class="li">Tardas en vender: ${fmt(h/q,1)} horas</div>${B.sales.length<30?'<small>Con menos de 30 ventas, las horas son solo una pista.</small>':''}`:'<small>Registra ventas para ver tus mejores horas.</small>');
 }
 function render(){
-  const all=sum(B.sales,profit),out=sum(B.sales,s=>Math.max(0,profit(s)))*(1-n(B.set.reinvest)/100),left=sum(B.lots,l=>rem(l));
+  const all=sum(B.sales,profit),out=Math.max(0,all)*(1-n(B.set.reinvest)/100),left=sum(B.lots,l=>rem(l));
   Q('.a').forEach(e=>e.textContent=A);Q('.f').forEach(e=>e.textContent=F);
-  $('cards').innerHTML=[['Ganancia hoy',money(sum(since(1),profit))],['Ganancia total',money(all)+`<small>Retiro sugerido ${money(out)}</small>`],[A+' disponibles',qf(left)+`<small>Invertido ${money(sum(B.lots,l=>rem(l)*unit(l)))}</small>`],['Capital estimado',n(B.set.capital)?money(n(B.set.capital)+all-out):'<small>Pon tu capital en Más</small>']].map(([k,v])=>`<div class="metric"><label>${k}</label><strong>${v}</strong></div>`).join('');
+  $('cards').innerHTML=[['Ganancia hoy',money(sum(since(1),profit))],['Ganancia total',money(all)+`<small>Retiro sugerido ${money(out)}</small>`],[A+' disponibles',qf(left)+`<small>Invertido ${money(sum(B.lots,l=>rem(l)*unit(l)))}</small>`],['Capital estimado',n(B.set.capital)?money(n(B.set.capital)+all):'<small>Pon tu capital en Más</small>']].map(([k,v])=>`<div class="metric"><label>${k}</label><strong>${v}</strong></div>`).join('');
   const sel=$('sLot').value;
   $('sLot').innerHTML='<option value="FIFO">Automático</option>'+open(edit?.id).map(l=>`<option value="${l.id}">${l.id}: ${qf(rem(l,edit?.id))} a ${fmt(l.price)}</option>`).join('');
   if([...$('sLot').options].some(o=>o.value===sel))$('sLot').value=sel;
@@ -140,23 +156,24 @@ function render(){
   calc();analysis();preview();draw();
 }
 function tab(t){Q('section').forEach(s=>s.classList.toggle('on',s.id===t));Q('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));scrollTo(0,0)}
-function clear(){if(edit){$('bMode').value=$('sMode').value='f';$('sLot').value='FIFO'}edit=null;['bAmt','bPrice','bFee','bNote','sAmt','sPrice','sFee','sFeeQ','sNote'].forEach(i=>$(i).value='');$('bTitle').textContent='Registrar compra';$('sTitle').textContent='Registrar venta'}
+function clear(){if(edit){$('bMode').value=$('sMode').value='f';$('sLot').value='FIFO'}edit=null;['bAmt','bPrice','bFee','bNote','sAmt','sPrice','sFee','sFeeQ','sNote','bDate','sDate'].forEach(i=>$(i).value='');$('bTitle').textContent='Registrar compra';$('sTitle').textContent='Registrar venta'}
 Q('nav button').forEach(b=>b.onclick=()=>{clear();tab(b.dataset.t);render()});
 Q('#buy input,#buy select,#sell input,#sell select').forEach(e=>e.oninput=preview);
 $('bSave').onclick=()=>{
   const price=n($('bPrice').value),x=n($('bAmt').value),qty=$('bMode').value==='f'?x/price:x,fee=n($('bFee').value);
   if(!(price>0&&qty>0&&fee>=0))return alert('Escribe el monto y el precio.');
-  const data={qty,price,fee,note:$('bNote').value.trim()};
+  const data={qty,price,fee,note:$('bNote').value.trim(),t:stamp('bDate')};
+  if(edit&&B.sales.some(v=>v.alloc.some(a=>a[0]===edit.id)&&Date.parse(v.t)+6e4<Date.parse(data.t)))return alert('Hay ventas de este lote anteriores a esa fecha.');
   if(edit){if(qty<edit.qty-rem(edit)-dust())return alert('De este lote ya vendiste más que eso.');Object.assign(edit,data,{edited:new Date().toISOString()})}
-  else B.lots.push({id:nextId(B.lots,'L'),t:new Date().toISOString(),...data});
+  else B.lots.push({id:nextId(B.lots,'L'),...data});
   clear();tab('home');save();
 };
 $('sSave').onclick=()=>{
   const{short,net,c,...d}=sellData();
   if(!(d.price>0&&d.qty>0&&d.fee>=0&&d.feeQ>=0))return alert('Escribe el monto y el precio.');
   if(short||!d.alloc.length)return alert('No tienes tanto disponible.');
-  d.note=$('sNote').value.trim();
-  if(edit)Object.assign(edit,d,{edited:new Date().toISOString()});else B.sales.push({id:nextId(B.sales,'V'),t:new Date().toISOString(),...d});
+  d.note=$('sNote').value.trim();d.t=stamp('sDate');
+  if(edit)Object.assign(edit,d,{edited:new Date().toISOString()});else B.sales.push({id:nextId(B.sales,'V'),...d});
   clear();tab('home');save();
 };
 $('all').onclick=()=>{const q=sum(picked(),l=>rem(l,edit?.id))-n($('sFeeQ').value),p=n($('sPrice').value);if($('sMode').value==='f'){if(!p)return alert('Pon primero el precio.');$('sAmt').value=(q*p).toFixed(2)}else $('sAmt').value=+q.toFixed(8);preview()};
@@ -165,17 +182,22 @@ $('list').onclick=e=>{
   const buy=id[0]==='L',arr=buy?B.lots:B.sales,x=arr.find(y=>y.id===id);
   if(d){if(buy&&B.sales.some(s=>s.alloc.some(a=>a[0]===id)))return alert('Borra primero las ventas de este lote.');if(confirm('¿Borrar esta operación?')){arr.splice(arr.indexOf(x),1);save()}return}
   clear();edit=x;tab(buy?'buy':'sell');
-  if(buy){$('bTitle').textContent='Editar compra '+id;$('bMode').value='a';$('bAmt').value=x.qty;$('bPrice').value=x.price;$('bFee').value=x.fee;$('bNote').value=x.note||''}
-  else{$('sTitle').textContent='Editar venta';render();$('sLot').value=x.alloc.length===1&&[...$('sLot').options].some(o=>o.value===x.alloc[0][0])?x.alloc[0][0]:'FIFO';$('sMode').value='f';$('sAmt').value=+x.amt.toFixed(2);$('sPrice').value=x.price;$('sFee').value=x.fee;$('sFeeQ').value=x.feeQ;$('sNote').value=x.note||''}
+  if(buy){$('bTitle').textContent='Editar compra '+id;$('bMode').value='a';$('bAmt').value=x.qty;$('bPrice').value=x.price;$('bFee').value=x.fee;$('bNote').value=x.note||'';$('bDate').value=local(x.t)}
+  else{$('sTitle').textContent='Editar venta';$('sDate').value=local(x.t);render();$('sLot').value=x.alloc.length===1&&[...$('sLot').options].some(o=>o.value===x.alloc[0][0])?x.alloc[0][0]:'FIFO';$('sMode').value='f';$('sAmt').value=+x.amt.toFixed(2);$('sPrice').value=x.price;$('sFee').value=x.fee;$('sFeeQ').value=x.feeQ;$('sNote').value=x.note||''}
   preview();
 };
 for(const i of['mSell','mBuy'])$(i).onchange=()=>{B.market={sell:n($('mSell').value),buy:n($('mBuy').value)};if(B.market.sell&&B.market.buy)B.log=[...B.log,{date:new Date().toISOString(),...B.market}].slice(-2000);save()};
-for(const k of['capital','target','reinvest'])$(k).onchange=()=>{B.set[k]=Math.max(0,n($(k).value));if(k==='reinvest')B.set[k]=Math.min(100,B.set[k]);save()};
+for(const k of['capital','target','reinvest','sellFee'])$(k).onchange=()=>{B.set[k]=Math.max(0,n($(k).value));if(k==='reinvest')B.set[k]=Math.min(100,B.set[k]);save()};
 Q('[data-tf]').forEach(b=>b.onclick=()=>{tf=+b.dataset.tf;Q('[data-tf]').forEach(x=>x.classList.toggle('on',x===b));draw()});
 function dl(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-$('bak').onclick=()=>dl(`analytix-${A}-${F}.json`,new Blob([JSON.stringify({...B,pair:P})],{type:'application/json'}));
+$('bak').onclick=()=>{const all={};try{const old=localStorage.getItem('analytix_p2p_control_v1');if(old)all['USDT/DOP']=fix(JSON.parse(old));
+  for(const k of Object.keys(localStorage))if(k.startsWith('ax2_'))all[k.slice(4)]=JSON.parse(localStorage.getItem(k))}catch{return alert('No pude leer todos los datos.')}
+  dl('analytix-copia-completa.json',new Blob([JSON.stringify({all})],{type:'application/json'}))};
 $('imp').onclick=()=>$('file').click();
-$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text()),to=/^[A-Z0-9]{2,6}\/[A-Z0-9]{2,6}$/.test(o.pair)?o.pair:o.v!==2?'USDT/DOP':P,x=fix(o);if(confirm('Esto reemplaza los datos de '+to+'. ¿Seguir?')){usePair(to);B=x;LOCK=false;save();load();render()}}catch{alert('Copia no válida. No se cambió nada.')}};
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());
+if(o.all){const list=Object.entries(o.all).filter(([p])=>/^[A-Z0-9]{2,6}\/[A-Z0-9]{2,6}$/.test(p)).map(([p,d])=>[p,fix(d)]);if(!list.length)throw 0;
+  if(confirm('Esto reemplaza los datos de '+list.map(x=>x[0]).join(', ')+'. ¿Seguir?')){for(const[p,d]of list){localStorage.setItem('ax2_'+p,JSON.stringify(d));if(!pairs.includes(p))pairs.push(p)}usePair(list.some(x=>x[0]===P)?P:list[0][0])}return}
+const to=/^[A-Z0-9]{2,6}\/[A-Z0-9]{2,6}$/.test(o.pair)?o.pair:o.v!==2?'USDT/DOP':P,x=fix(o);if(confirm('Esto reemplaza los datos de '+to+'. ¿Seguir?')){usePair(to);B=x;LOCK=false;save();load();render()}}catch{alert('Copia no válida. No se cambió nada.')}};
 $('csv').onclick=()=>{
   const q=v=>{let s=String(v??'');if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
   const rows=[['tipo','fecha','hora','dia','par','monto','cantidad','precio','comision','comision_cripto','ganancia','margen_pct','nota'],...ops().map(x=>{const d=new Date(x.t);return[x.buy?'Compra':'Venta',d.toLocaleDateString('es-DO'),d.toTimeString().slice(0,5),d.toLocaleDateString('es-DO',{weekday:'long'}),P,+x.amt.toFixed(2),x.qty,x.price,x.fee,x.feeQ||0,x.buy?'':+profit(x).toFixed(2),x.buy?'':+margin([x]).toFixed(2),x.note]})];
@@ -207,10 +229,19 @@ pairList();load();render();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script><script>
 (()=>{
-$('home').insertAdjacentHTML('afterbegin','<div class="panel"><div class="row"><h2>Binance P2P ahora</h2><button id="pRef">Actualizar</button></div><label style="margin:0 0 10px">Cómo opero<select id="pMode"><option value="t">Acepto anuncios de otros</option><option value="m">Publico mis anuncios</option></select></label><div class="row"><div>Vendes a<b id="pSell" class="dn" style="display:block;font-size:26px">—</b></div><div>Compras a<b id="pBuy" class="up" style="display:block;font-size:26px">—</b></div></div><small id="pInfo">Consultando…</small></div>');
+$('home').querySelector('.panel').insertAdjacentHTML('afterend','<div class="panel"><div class="row"><h2>Binance P2P ahora</h2><button id="pRef">Actualizar</button></div><div class="out"><b>Como usuario (aceptas un anuncio)</b><div class="row"><div>Compras a<b id="pBuy" class="up" style="display:block;font-size:24px">—</b></div><div>Vendes a<b id="pSell" class="dn" style="display:block;font-size:24px">—</b></div></div></div><div class="out"><b>Como comerciante (publicas tu anuncio)</b><div class="row"><div>Vendes a tus clientes<b id="cBuy" class="up" style="display:block;font-size:24px">—</b></div><div>Les compras a<b id="cSell" class="dn" style="display:block;font-size:24px">—</b></div></div><small id="cGap"></small></div><div class="out" id="note" hidden style="border-color:#f0b90b"></div><button id="nOn" style="margin-top:10px">🔔 Activar avisos</button><div class="out" id="bestHome"></div><label>Para tus cálculos y gráfico<select id="pMode"><option value="t">Soy usuario</option><option value="m">Soy comerciante</option></select></label><small id="pInfo">Consultando…</small></div>');
 let manual=false,saved;
 $('pMode').value=localStorage.ax_mode==='m'?'m':'t';
 for(const i of['mSell','mBuy'])$(i).addEventListener('input',()=>manual=true);
+const dash=()=>{for(const i of['pBuy','pSell','cBuy','cSell'])$(i).textContent='—';$('cGap').textContent=''};
+let told='';
+async function notify(){
+  const c=Math.min(50,n(B.set.sellFee))/100,p=n($('mSell').value),hit=open().filter(l=>p*(1-c)>=unit(l)*(1+n(B.set.target)/100));
+  $('note').hidden=!hit.length;if(!hit.length){told='';return}
+  const text=`Meta cumplida: vende a ${money(p)} (lote ${hit.map(l=>l.id).join(', ')}).`;$('note').textContent='🔔 '+text;
+  const key=P+hit.map(l=>l.id).join();
+  if(key!==told&&window.Notification?.permission==='granted')try{(await navigator.serviceWorker.ready).showNotification('Analytix P2P',{body:text,icon:'icons/icon-192.png'});told=key}catch{}
+}
 async function p2p(){
   const pair=P;
   try{
@@ -218,26 +249,29 @@ async function p2p(){
     if(pair!==P)return;
     if(!d.ok)throw Error(d.error);
     const m=$('pMode').value==='m',sell=m?d.buy:d.sell,buy=m?d.sell:d.buy;
-    $('pSell').textContent=fmt(sell);$('pBuy').textContent=fmt(buy);
-    $('pInfo').textContent=`${pair}: precio medio de los 5 mejores anuncios a las ${new Date(d.at).toLocaleTimeString('es-DO')}`;
+    const gb=d.bestBuy??d.buy,gs=d.bestSell??d.sell;$('pBuy').textContent=$('cBuy').textContent=fmt(gb);$('pSell').textContent=$('cSell').textContent=fmt(gs);
+    $('cGap').textContent=`Margen: ${money(gb-gs)} por ${A} (${fmt((gb-gs)/gs*100)}%), antes de comisiones.`;
+    $('pInfo').textContent=`${pair} a las ${new Date(d.at).toLocaleTimeString('es-DO')}. Arriba: mejor anuncio. Cálculos y gráfico: precio medio de 5 (compra ${fmt(d.buy)}, venta ${fmt(d.sell)}).`;
     keep([[Date.parse(d.at),d.sell,d.buy,d.sv,d.bv]]);draw();drawM();
     if(!manual){$('mSell').value=sell;$('mBuy').value=buy;B.market={sell,buy};calc()}
+    notify();
   }catch(e){
     if(pair!==P)return;
-    $('pSell').textContent=$('pBuy').textContent='—';
+    dash();
     $('pInfo').textContent=`Sin precio de Binance (${e.message}). Puedes escribirlo en "¿A cuánto vendo?".`;
   }
 }
 const again=()=>{manual=false;p2p()};
 $('pRef').onclick=again;
+$('nOn').onclick=async()=>{if(!window.Notification)return alert('Este navegador no permite avisos.');if(await Notification.requestPermission()==='granted'){$('nOn').textContent='🔔 Avisos activados';told='';notify()}};
 $('pMode').onchange=()=>{localStorage.ax_mode=$('pMode').value;again()};
-const change=usePair;usePair=p=>{change(p);sync();$('pSell').textContent=$('pBuy').textContent='—';again()};
+const change=usePair;usePair=p=>{change(p);sync();dash();again()};
 setInterval(()=>{if(!document.hidden)p2p()},60000);
 const rows=()=>{try{return JSON.parse(localStorage.getItem('ax_hist_'+P))||[]}catch{return[]}};
 function keep(add){const m=new Map();for(const r of[...rows(),...add])m.set(Math.floor(r[0]/3e5),r);try{localStorage.setItem('ax_hist_'+P,JSON.stringify([...m.values()].sort((a,b)=>a[0]-b[0]).slice(-8640)))}catch{}}
 async function sync(){const pair=P;try{const d=await(await fetch(`./api/history?asset=${A}&fiat=${F}&since=${rows().at(-1)?.[0]||0}`,{cache:'no-store'})).json();if(pair===P&&d.ok){saved=d.saved;keep(d.rows);draw();drawM()}}catch{}}
 document.querySelector('[data-t=hist]').insertAdjacentHTML('beforebegin','<button data-t="mkt">Mercado</button>');
-$('more').insertAdjacentHTML('beforebegin','<section id="mkt"><div class="panel"><h2>Mercado P2P</h2><div class="row"><span class="up">● Compras a</span><span class="dn">● Vendes a</span></div><select id="mType"><option value="w">Ondas</option><option value="b">Velas de compra</option><option value="s">Velas de venta</option></select><div id="mc" style="height:300px"></div><small id="mNote"></small></div><div class="panel"><h2>Tus operaciones contra el mercado</h2><div id="mCmp"></div></div><div class="panel"><h2>Últimas 24 horas</h2><div id="mStats"></div></div></section>');
+$('more').insertAdjacentHTML('beforebegin','<section id="mkt"><div class="panel"><h2>Mercado P2P</h2><div class="row"><span class="up">● Compras a</span><span class="dn">● Vendes a</span></div><select id="mType"><option value="w">Ondas</option><option value="b">Velas de compra</option><option value="s">Velas de venta</option></select><div id="mc" style="height:300px"></div><small id="mNote"></small></div><div class="panel"><h2>Mejor día de la semana</h2><div id="week"></div><button class="go" id="offer">Compartir por WhatsApp</button></div><div class="panel"><h2>Tus operaciones contra el mercado</h2><div id="mCmp"></div></div><div class="panel"><h2>Últimas 24 horas</h2><div id="mStats"></div></div></section>');
 const charts={};
 function peaks(v){const w=Math.max(3,Math.floor(v.length/10)),out=[];if(Math.max(...v)===Math.min(...v))return out;
   for(const d of[1,-1]){const got=[];for(const i of v.map((_,i)=>i).sort((a,b)=>d*(v[b]-v[a]))){if(got.length>=2)break;if(i>1&&i<v.length-2&&got.every(x=>Math.abs(i-x)>w)&&v.slice(Math.max(0,i-w),i+w+1).every(x=>d*x<=d*v[i]))got.push(i)}out.push(...got.map(i=>({i,d})))}
@@ -262,7 +296,23 @@ function paint(id,h,type,view){
   const n=wave?h.length:k.length;if(n&&g.view!==view){g.c.timeScale().setVisibleLogicalRange({from:-1,to:n*1.15+2});g.view=view}
 }
 draw=()=>{if(!$('home').classList.contains('on'))return;const h=rows().filter(r=>Date.now()-r[0]<=tf*1000);$('empty').hidden=h.length>1;paint('chart',h,'w',P+tf)};
+const DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+let share='';
+function week(){
+  const dates={};
+  for(const x of rows().filter(x=>Date.now()-x[0]<=30*864e5)){const d=new Date(x[0]),k=d.toDateString(),o=dates[k]??={w:d.getDay(),n:0,b:0,s:0};o.n++;o.b+=x[2];o.s+=x[1]}
+  const w=DAYS.map((name,i)=>{const a=Object.values(dates).filter(o=>o.w===i),avg=f=>a.reduce((t,o)=>t+o[f]/o.n,0)/a.length;return a.length?{name,i,n:a.length,b:avg('b'),s:avg('s')}:null}).filter(Boolean);
+  share='';$('offer').hidden=true;
+  if(w.length<7){const t=`Reuniendo datos: ${w.length} de 7 días de la semana con precios.`;$('week').innerHTML=`<small>${t}</small>`;$('bestHome').textContent=t;return}
+  const pick=(f,d)=>[...w].sort((x,y)=>d*(x[f]-y[f]))[0],buy=pick('b',1),lot=pick('s',1),sell=pick('b',-1),few=Math.min(...w.map(x=>x.n))<4,
+    low=rows().filter(x=>Date.now()-x[0]<=30*864e5).reduce((a,x)=>!a||x[2]<a[2]?x:a,null),note=few?' (preliminar: menos de 4 semanas)':'';
+  $('bestHome').innerHTML=`Día más barato para comprar ${A}: <b>${buy.name}</b>${note}`;
+  $('week').innerHTML=`<div class="out">Usuario, mejor día para comprar: <b>${buy.name}</b> (${fmt(buy.b)})<br>Comerciante, mejor día para adquirir lotes: <b>${lot.name}</b> (${fmt(lot.s)})<br>Comerciante, mejor día para vender: <b>${sell.name}</b> (${fmt(sell.b)})<br>Precio de compra más bajo en 30 días: <b>${fmt(low[2])}</b>, ${when(low[0])}</div>`+
+    w.sort((x,y)=>(x.i+6)%7-(y.i+6)%7).map(x=>`<div class="li"><b>${x.name}</b>: compra ${fmt(x.b)}, venta ${fmt(x.s)} <small>${x.n} semana(s), promedio</small></div>`).join('')+`<small>Promedios de los últimos 30 días${note}. No garantizan el precio futuro.</small>`;
+  share=`${A}/${F}: en los últimos 30 días, el ${buy.name} fue en promedio el día más barato para comprar (${money(buy.b)})${note}. Dato de anuncios P2P observados, no garantiza el precio futuro.`;$('offer').hidden=false;
+}
 function drawM(){
+  week();
   if(!$('mkt').classList.contains('on'))return;
   const h=rows(),m=$('pMode').value==='m',buyAt=r=>m?r[1]:r[2],sellAt=r=>m?r[2]:r[1],T=t=>Math.floor(t/1000-new Date(t).getTimezoneOffset()*60);
   const near=match(h),type=$('mType').value;paint('mc',h,type,P+type);
@@ -274,7 +324,59 @@ function drawM(){
   if(saved!==undefined)$('mNote').textContent+=saved?' · guardados en el servidor':' · aún sin guardar en el servidor';
 }
 document.querySelector('[data-t=mkt]').onclick=()=>{clear();tab('mkt');render();if(charts.mc)charts.mc.view='';drawM();sync();p2p()};
-$('mType').onchange=drawM;draw();sync();p2p();
+$('mType').onchange=drawM;$('offer').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(share));draw();sync();p2p();
+})();
+</script>
+<style>#gate{position:fixed;inset:0;z-index:99;background:#0b0e11;display:flex;align-items:center;justify-content:center;padding:20px}#gate[hidden]{display:none}#gate .panel{width:100%;max-width:360px;padding:20px;border-radius:14px}</style>
+<div id="gate" hidden><div class="panel"><h2>Analytix P2P</h2><div id="gBtn" style="display:flex;justify-content:center;margin-bottom:8px"></div><label>Usuario<input id="gUser" autocomplete="username"></label><label>Contraseña (8 o más)<input id="gPass" type="password" autocomplete="current-password"></label><button class="go" id="gIn">Entrar</button><button class="go" id="gNew">Crear cuenta</button><small id="gMsg"></small></div></div>
+<script>
+(()=>{
+const L=localStorage,el=i=>document.getElementById(i),mine=k=>k.startsWith('ax2_')||['ax_pair','ax_pairs','ax_mode','analytix_p2p_control_v1'].includes(k);
+const snap=()=>JSON.stringify(Object.fromEntries(Object.keys(L).filter(mine).sort().map(k=>[k,L.getItem(k)])));
+const wipe=()=>Object.keys(L).filter(k=>mine(k)||k==='ax_sync'||k==='ax_ver').forEach(k=>L.removeItem(k));
+async function api(path,method='GET',body){
+  const r=await fetch('./api/'+path,{method,cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(L.ax_token||'')},body:body&&JSON.stringify(body)}),j=await r.json().catch(()=>({}));
+  if(!r.ok)throw Object.assign(Error(j.error||'Error '+r.status),{code:r.status});return j;
+}
+el('more').insertAdjacentHTML('beforeend','<div class="panel"><h2>Tu cuenta</h2><div id="who"></div><small id="cloud"></small><button class="go" id="out">Cerrar sesión</button></div>');
+const gate=m=>{el('gate').hidden=false;el('gMsg').textContent=m||''},status=t=>el('cloud').textContent=t;
+let ready=false,busy=false;
+function apply(d){wipe();for(const[k,v]of Object.entries(d.data))if(mine(k))L.setItem(k,v);L.ax_ver=d.v;L.ax_sync=snap();location.reload()}
+async function push(){
+  if(!ready||busy)return false;const now=snap();if(now===L.ax_sync)return true;busy=true;
+  try{const d=await api('data','PUT',{v:+L.ax_ver||0,data:JSON.parse(now)});L.ax_ver=d.v;L.ax_sync=now;status('☁ Guardado en tu cuenta');return true}
+  catch(e){if(e.code===409)await start();else if(e.code===401){ready=false;gate('Tu sesión venció. Entra de nuevo.')}else status('⚠ Sin guardar en el servidor: '+e.message);return false}
+  finally{busy=false}
+}
+async function start(){
+  if(!L.ax_token)return gate();el('who').textContent=L.ax_name||L.ax_owner;
+  try{
+    const d=await api('data'),ver=+L.ax_ver||0,dirty=L.ax_sync!==undefined&&snap()!==L.ax_sync;
+    if(d.v&&d.v!==ver){
+      if(!dirty||confirm('Hay cambios de otro equipo y cambios sin guardar aquí. Aceptar: usar los de la cuenta. Cancelar: conservar los de este equipo.'))return apply(d);
+      L.ax_ver=d.v;
+    }
+    if(!d.v){L.ax_ver=0;delete L.ax_sync}
+    ready=true;status('☁ Conectado');setTimeout(push,0);
+  }catch(e){if(e.code===401)gate('Entra de nuevo.');else{ready=true;status('⚠ Sin conexión con tu cuenta')}}
+}
+async function enter(path,body){
+  el('gMsg').textContent='Conectando…';
+  try{const d=await api(path,'POST',body||{user:el('gUser').value,pass:el('gPass').value});
+    if(L.ax_owner&&L.ax_owner!==d.user)wipe();
+    L.ax_token=d.token;L.ax_owner=d.user;L.ax_name=d.name||d.user;el('gPass').value='';el('gate').hidden=true;await start();
+  }catch(e){el('gMsg').textContent=e.message}
+}
+el('gIn').onclick=()=>enter('login');el('gNew').onclick=()=>enter('register');
+el('out').onclick=async()=>{
+  if(!await push())return alert('Aún hay datos sin guardar. Revisa tu conexión antes de salir.');
+  await api('logout','POST').catch(()=>{});ready=false;wipe();delete L.ax_token;delete L.ax_owner;delete L.ax_name;window.google?.accounts.id.disableAutoSelect();location.reload();
+};
+api('config').then(c=>{if(!c.google)return;const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';
+  s.onload=()=>{google.accounts.id.initialize({client_id:c.google,callback:r=>enter('google',{credential:r.credential})});google.accounts.id.renderButton(el('gBtn'),{theme:'filled_black',size:'large',text:'continue_with',locale:'es',width:280})};
+  document.head.append(s)}).catch(()=>{});
+setInterval(push,5000);document.addEventListener('visibilitychange',()=>{if(document.hidden)push();else if(ready)start()});
+start();
 })();
 </script>
 </body></html>
