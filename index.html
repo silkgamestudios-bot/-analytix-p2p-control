@@ -48,7 +48,7 @@ nav.tabs button,nav.tabs button.on{background:none;border:0;color:#848e9c}nav.ta
 <main class="app">
 <header class="top"><div class="brand"><img src="icons/icon-192.png" alt="Logo Analytix"><div><strong>ANALYTIX <span class="gold-text">P2P CONTROL</span></strong><small>FINANCIAL INTELLIGENCE &amp; TRADING ANALYTICS</small></div></div><button class="btn" id="inst" hidden>Instalar app</button></header>
 <div class="money"><label>Tu moneda local<select id="fiat"></select></label><label>Cripto<select id="coin"></select></label></div>
-<nav class="tabs"><button data-t="home" class="on">Inicio</button><button data-t="buy">Comprar</button><button data-t="sell">Vender</button><button data-t="hist">Historial</button><button data-t="more">Más</button></nav>
+<nav class="tabs"><button data-t="home" class="on">Inicio</button><button data-t="buy">Comprar</button><button data-t="sell">Vender</button><button data-t="wallet">Carteras</button><button data-t="hist">Historial</button><button data-t="more">Más</button></nav>
 <section id="home" class="on">
 <div class="panel"><div class="row"><h2>Tu mercado <span class="a"></span>/<span class="f"></span></h2><span class="tf"><button data-tf="3600">1H</button> <button data-tf="14400">4H</button> <button data-tf="86400" class="on">1D</button></span></div>
 <div class="cw"><div id="chart"></div><div id="empty" class="vacio"><p>Aquí verás el mercado<br>cuando Binance responda.</p><button id="first">Registrar compra</button></div></div><div id="leg"></div><small>Verde: a cuánto compras. Rojo: a cuánto vendes. Los números marcan picos y bajas; C y V son tus operaciones.</small></div>
@@ -59,20 +59,23 @@ nav.tabs button,nav.tabs button.on{background:none;border:0;color:#848e9c}nav.ta
 
 </section>
 <section id="buy"><div class="panel"><h2 id="bTitle">Registrar compra</h2>
-<label>Escribir en<select id="bMode"><option value="f">Dinero pagado (moneda local)</option><option value="a">Cantidad de cripto</option></select></label>
+<label>Banco con el que pagas<select id="bBank"></select></label><label>Escribir en<select id="bMode"><option value="f">Dinero pagado (moneda local)</option><option value="a">Cantidad de cripto</option></select></label>
 <label>Monto<input id="bAmt" type="text" inputmode="decimal" step="any"></label>
-<label>Precio por 1 <span class="a"></span><input id="bPrice" type="text" inputmode="decimal" step="any"></label>
+<label>Precio por 1 <span class="a"></span><input id="bPrice" type="text" inputmode="decimal" step="any"><small id="bAuto"></small></label>
 <div class="comBox" data-k="b"></div><div class="com"><b>Tu comisión (se escribe una sola vez)</b><label>Cargo del banco<span class="row" style="flex-wrap:nowrap"><input class="cB" type="text" inputmode="decimal" placeholder="Ej. 0.15" style="flex:1;min-width:0"><select class="cT" style="width:auto"><option value="p">%</option><option value="f">Monto fijo</option></select></span></label><label>Comisión de Binance al vender (%)<input class="cQ" type="text" inputmode="decimal" placeholder="0 si no te cobra"></label><button type="button" class="go cS">Guardar mi comisión</button></div><label>Comisión de Binance al comprar (<span class="a"></span>)<input id="bFeeQ" type="text" inputmode="decimal" placeholder="0"><small>Si Binance te descontó cripto en la orden. Si no, vacío.</small></label><div class="fees"><label>Comisión o gasto (<span class="f"></span>)<input id="bFee" type="text" inputmode="decimal" step="any" placeholder="0"><small>Lo que te costó pagar: cargo del banco o impuesto por transferencia <span id="rd">(en RD suele ser 0.15%)</span>. Si no pagaste nada, déjalo vacío. Anotarlo evita que la ganancia salga inflada.</small></label>
 </div><details class="when"><summary>📅 Fecha y hora automáticas (toca para cambiar)</summary><input id="bDate" type="datetime-local" aria-label="Fecha y hora"></details><label>Nota<input id="bNote" placeholder="Banco, cliente, orden"></label><div class="out" id="bPrev"></div>
 <button class="go" id="bSave">Guardar compra</button></div><aside class="side"></aside></section>
 <section id="sell"><div class="panel"><h2 id="sTitle">Registrar venta</h2>
-<label>Vender de<select id="sLot"></select><small>"Automático" descuenta primero tu compra más vieja.</small></label>
+<label>Banco donde recibes<select id="sBank"></select></label><label>Vender de<select id="sLot"></select><small>"Automático" descuenta primero tu compra más vieja.</small></label>
 <label>Escribir en<select id="sMode"><option value="f">Dinero recibido (moneda local)</option><option value="a">Cantidad de cripto</option></select></label>
 <label>Monto<input id="sAmt" type="text" inputmode="decimal" step="any"></label>
-<label>Precio por 1 <span class="a"></span><input id="sPrice" type="text" inputmode="decimal" step="any"></label><button id="all">Vender todo</button>
+<label>Precio por 1 <span class="a"></span><input id="sPrice" type="text" inputmode="decimal" step="any"><small id="sAuto"></small></label><button id="all">Vender todo</button>
 <div class="comBox" data-k="s"></div><div class="com"><b>Tu comisión (se escribe una sola vez)</b><label>Cargo del banco<span class="row" style="flex-wrap:nowrap"><input class="cB" type="text" inputmode="decimal" placeholder="Ej. 0.15" style="flex:1;min-width:0"><select class="cT" style="width:auto"><option value="p">%</option><option value="f">Monto fijo</option></select></span></label><label>Comisión de Binance al vender (%)<input class="cQ" type="text" inputmode="decimal" placeholder="0 si no te cobra"></label><button type="button" class="go cS">Guardar mi comisión</button></div><div class="fees"><label>Comisión o gasto (<span class="f"></span>)<input id="sFee" type="text" inputmode="decimal" step="any" placeholder="0"><small>Cargo de banco por recibir o mover el dinero. Si no hubo, déjalo vacío.</small></label>
 <label>Comisión de Binance (<span class="a"></span>)<input id="sFeeQ" type="text" inputmode="decimal" step="any" placeholder="0"><small>Aparece en el detalle de la orden. Se descuenta además de lo vendido.</small></label>
 </div><details class="when"><summary>📅 Fecha y hora automáticas (toca para cambiar)</summary><input id="sDate" type="datetime-local" aria-label="Fecha y hora"></details><label>Nota<input id="sNote"></label><div class="out" id="sPrev"></div><button class="go" id="sSave">Guardar venta</button></div><aside class="side"></aside></section>
+<section id="wallet"><div class="cards" id="wsum"></div><div class="panel"><h2>Mis bancos</h2><div id="wList"></div></div>
+<div class="panel"><h2>Añadir banco</h2><label>Nombre<input id="wName" list="wNames" placeholder="Ej. Popular"></label><datalist id="wNames"><option value="Banco Popular"><option value="Banreservas"><option value="BHD"><option value="Qik"><option value="APAP"><option value="Scotiabank"><option value="Santa Cruz"><option value="Banco Caribe"><option value="Promerica"><option value="Asociación Cibao"><option value="Efectivo"></datalist><label>Cuánto tiene hoy (<span class="f"></span>)<input id="wStart" type="text" inputmode="decimal" placeholder="0"></label><button class="go" id="wAdd">Añadir banco</button></div>
+<div class="panel" id="wMovP"><h2>Otros movimientos</h2><small>Las compras y ventas se anotan solas. Usa esto para lo demás.</small><label>Qué pasó<select id="wType"><option value="in">Entró dinero</option><option value="out">Salió dinero</option><option value="tr">Pasé de un banco a otro</option><option value="set">Corregir: el banco dice otro saldo</option></select></label><label>Banco<select id="wFrom"></select></label><label id="wToL">Hacia<select id="wTo"></select></label><label><span id="wAmtT">Monto</span><input id="wAmt" type="text" inputmode="decimal"></label><label id="wFeeL">Costo de la transferencia<input id="wFee" type="text" inputmode="decimal" placeholder="0"></label><label>Nota<input id="wNote"></label><button class="go" id="wSave">Guardar movimiento</button></div></section>
 <section id="hist"><div class="cards" id="hsum"></div><div class="panel"><h2>Detalle de cada venta</h2><div id="det"></div></div><div class="panel"><h2>Historial</h2><div id="list"></div></div></section>
 <section id="more"><div class="panel"><h2>Análisis</h2><div id="ana"></div></div>
 <div class="panel"><h2>Reportes</h2><label>Periodo<select id="rPer"><option value="1">Hoy</option><option value="7">7 días</option><option value="30">30 días</option></select></label>
@@ -170,11 +173,11 @@ function detSale(q,p,bank,fq,c){const u=c/(q+fq),g=q*p-bank-c;
   return li('Recibes ('+qf(q)+' a '+fmt(p)+')',money(q*p))+li('Costo de lo vendido ('+fmt(u)+' c/u)','− '+money(q*u))+li('Cargo / impuesto del banco','− '+money(bank))+li('Binance ('+qf(fq)+')','− '+money(fq*u))+li('Ganancia neta',money(g)+' ('+fmt(c?g/c*100:0)+'%)',g>=0?'up':'dn')+`<small>Por 1 ${A}: venta ${fmt(p)} − costo ${fmt(u)} − banco ${fmt(bank/q,3)} − Binance ${fmt(fq*u/q,3)} = <b>${fmt(g/q,3)}</b></small>`}
 const bkPct=()=>{const c=B.set.com;return c&&c.t==='p'?c.b/100:0};
 function preview(){
-  applyCom();comUI();
+  autoPrice();applyCom();comUI();
   const p=n($('bPrice').value),x=n($('bAmt').value),f=$('bMode').value==='f',q=f?(p?x/p:0):x;
-  $('bPrev').innerHTML=detBuy(q,p,n($('bFee').value),n($('bFeeQ').value));
+  $('bPrev').innerHTML=detBuy(q,p,n($('bFee').value),n($('bFeeQ').value))+(q>0&&p>0?wAfter($('bBank').value,-(q*p+n($('bFee').value))):'');
   const s=sellData();
-  $('sPrev')[s.qty&&s.price&&!s.short?'innerHTML':'textContent']=!s.qty||!s.price?'Disponible: '+qf(picked().reduce((t,l)=>t+rem(l,edit?.id),0)):s.short?'No tienes tanto disponible.':detSale(s.qty,s.price,s.fee,s.feeQ,s.c);
+  $('sPrev')[s.qty&&s.price&&!s.short?'innerHTML':'textContent']=!s.qty||!s.price?'Disponible: '+qf(picked().reduce((t,l)=>t+rem(l,edit?.id),0)):s.short?'No tienes tanto disponible.':li(A+' vendidos','<span style="font-size:22px">'+qf(s.qty)+'</span>')+li('Sale del lote',s.alloc.map(a=>a[0]+' ('+qf(a[1])+')').join(', '))+detSale(s.qty,s.price,s.fee,s.feeQ,s.c)+wAfter($('sBank').value,s.amt-s.fee);
 }
 function flota(sell){
   const price=n(B.set.pub)||sell,left=sum(B.lots,l=>rem(l)),inv=sum(B.lots,l=>rem(l)*unit(l)),cm=B.set.com,own=cm&&(cm.b||cm.q);
@@ -214,6 +217,7 @@ function calc(){
   for(const l of open()){const u=unit(l),r=rem(l),g=sell*(1-c)-u,pc=g/u*100,goal=u*(1+t/100)/(1-c);
     h+=`<div class="out"><b>${l.id}: ${qf(r)}</b> (te costó ${fmt(u)})<br>`+(sell?`Ganas <b class="${g>0?'up':'dn'}">${fmt(pc)}%</b>: ${money(g)} por cada ${A}, ${money(g*r)} en el lote.<br>${pc>=t?'✅ Buen momento: cumple tu meta.':g>0?'🟡 Ganas, pero menos que tu meta.':'⛔ Espera: ahora perderías.'}<br>`:'')+`Precio mínimo para ganar ${fmt(t)}%: <b>${money(goal)}</b>${sell>=goal?' (el tuyo ya lo supera)':''}.</div>`}
   $('calc').innerHTML=h||'<div class="out">Registra una compra y aquí verás a cuánto vender.</div>';
+  if($('sell').classList.contains('on')||$('buy').classList.contains('on'))preview();
 }
 const ops=()=>[...B.lots.map(l=>({...l,buy:1,amt:(l.qty+(l.fq||0))*l.price})),...B.sales].sort((a,b)=>new Date(a.t)-new Date(b.t));
 function legend(k){const o=buckets.get(k)||[...buckets.values()].pop()||[];$('leg').innerHTML=o.map(x=>`<div class="li"><b class="${x.buy?'up':'dn'}">${x.buy?'Compra':'Venta'}</b> ${when(x.t)}: ${money(x.amt)} a ${fmt(x.price)}</div>`).join('')}
@@ -230,35 +234,35 @@ function analysis(){
 function render(){if(window.extra)setTimeout(window.extra);
   const all=sum(B.sales,profit),out=Math.max(0,all)*(1-n(B.set.reinvest)/100),left=sum(B.lots,l=>rem(l));
   Q('.a').forEach(e=>e.textContent=A);Q('.f').forEach(e=>e.textContent=F);
-  $('cards').innerHTML=[['Ganancia hoy',money(sum(since(1),profit))],['Ganancia total',money(all)+`<small>Retiro sugerido ${money(out)}</small>`],[A+' disponibles',qf(left)+`<small>Invertido ${money(sum(B.lots,l=>rem(l)*unit(l)))}</small>`],['Capital estimado',n(B.set.capital)?money(n(B.set.capital)+all):'<small>Pon tu capital en Más</small>']].map(([k,v])=>`<div class="metric"><label>${k}</label><strong>${v}</strong></div>`).join('');
+  $('cards').innerHTML=[['Ganancia hoy',money(sum(since(1),profit))],['Ganancia total',money(all)+`<small>Retiro sugerido ${money(out)}</small>`],[A+' disponibles',qf(left)+`<small>Invertido ${money(sum(B.lots,l=>rem(l)*unit(l)))}</small>`],['En bancos',wData().banks.length?money(sum(wData().banks,k=>wBal(k.id,wLedger()))):'<small>Añádelos en Carteras</small>'],['Capital estimado',n(B.set.capital)?money(n(B.set.capital)+all):'<small>Pon tu capital en Más</small>']].map(([k,v])=>`<div class="metric"><label>${k}</label><strong>${v}</strong></div>`).join('');
   const sel=$('sLot').value;
   $('sLot').innerHTML='<option value="FIFO">Automático</option>'+open(edit?.id).map(l=>`<option value="${l.id}">${l.id}: ${qf(rem(l,edit?.id))} a ${fmt(l.price)}</option>`).join('');
   if([...$('sLot').options].some(o=>o.value===sel))$('sLot').value=sel;
-  $('list').innerHTML=ops().reverse().map(x=>`<div class="li row"><div><b class="${x.buy?'up':'dn'}">${x.buy?'Compra':'Venta'}</b> ${when(x.t)}${x.edited?' (editado)':''}<br>${money(x.amt)}, ${qf(x.qty)} a ${fmt(x.price)}${x.fq?'<br>Binance '+qf(x.fq):''}${x.buy?'':`<br>Ganancia ${money(profit(x))}`}<small>${esc(x.note)}</small></div><div><button data-e="${x.id}">Editar</button> <button data-d="${x.id}">Borrar</button></div></div>`).join('')||'<div class="vac">Todavía no hay operaciones.<button data-go="buy">Registrar mi primera compra</button></div>';
+  $('list').innerHTML=ops().reverse().map(x=>`<div class="li row"><div><b class="${x.buy?'up':'dn'}">${x.buy?'Compra':'Venta'}</b> ${when(x.t)}${x.edited?' (editado)':''}<br>${money(x.amt)}, ${qf(x.qty)} a ${fmt(x.price)}${x.fq?'<br>Binance '+qf(x.fq):''}${x.buy?'':`<br>Ganancia ${money(profit(x))}`}<small>${x.bank&&bankName(x.bank)?'🏦 '+esc(bankName(x.bank))+' · ':''}${esc(x.note)}</small></div><div><button data-e="${x.id}">Editar</button> <button data-d="${x.id}">Borrar</button></div></div>`).join('')||'<div class="vac">Todavía no hay operaciones.<button data-go="buy">Registrar mi primera compra</button></div>';
   $('hsum').innerHTML=[['Total comprado',money(sum(B.lots,l=>l.qty*l.price))],['Total vendido',money(sum(B.sales,x=>x.amt))],['Ganancia total',`<span class="${all<0?'dn':'up'}">${money(all)}</span>`],['Operaciones',ops().length]].map(([k,v])=>`<div class="metric"><label>${k}</label><strong>${v}</strong></div>`).join('');
-  calc();analysis();preview();draw();
+  wRender();calc();analysis();preview();draw();
 }
 function tab(t){Q('section').forEach(s=>s.classList.toggle('on',s.id===t));Q('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));scrollTo(0,0)}
-function clear(){comOpen=false;Q('.when').forEach(d=>d.open=false);if(edit){$('bMode').value=$('sMode').value='f';$('sLot').value='FIFO'}edit=null;['bAmt','bPrice','bFee','bFeeQ','bNote','sAmt','sPrice','sFee','sFeeQ','sNote','bDate','sDate'].forEach(i=>$(i).value='');$('bTitle').textContent='Registrar compra';$('sTitle').textContent='Registrar venta'}
+function clear(){comOpen=false;for(const i of['bPrice','sPrice'])delete $(i).dataset.manual;$('bBank').value=$('sBank').value='';Q('.when').forEach(d=>d.open=false);if(edit){$('bMode').value=$('sMode').value='f';$('sLot').value='FIFO'}edit=null;['bAmt','bPrice','bFee','bFeeQ','bNote','sAmt','sPrice','sFee','sFeeQ','sNote','bDate','sDate'].forEach(i=>$(i).value='');$('bTitle').textContent='Registrar compra';$('sTitle').textContent='Registrar venta'}
 Q('nav button').forEach(b=>b.onclick=()=>{clear();tab(b.dataset.t);render()});
 Q('#buy input,#buy select,#sell input,#sell select').forEach(e=>{if(!e.closest('.com'))e.oninput=preview});
 $('bSave').onclick=()=>{
   applyCom();const price=n($('bPrice').value),x=n($('bAmt').value),qty=$('bMode').value==='f'?x/price:x,fee=n($('bFee').value);
   if(!(price>0&&qty>0&&fee>=0))return alert('Escribe el monto y el precio.');
   const fq=n($('bFeeQ').value);if(!(fq>=0&&fq<qty))return alert('Revisa la comisión de Binance.');
-  const data={qty:qty-fq,price,fee:fee+fq*price,fq,note:$('bNote').value.trim(),t:stamp('bDate')};
+  const data={bank:$('bBank').value,qty:qty-fq,price,fee:fee+fq*price,fq,note:$('bNote').value.trim(),t:stamp('bDate')};
   if(edit&&B.sales.some(v=>v.alloc.some(a=>a[0]===edit.id)&&Date.parse(v.t)+6e4<Date.parse(data.t)))return alert('Hay ventas de este lote anteriores a esa fecha.');
   if(edit){if(qty-fq<edit.qty-rem(edit)-dust())return alert('De este lote ya vendiste más que eso.');Object.assign(edit,data,{edited:new Date().toISOString()})}
   else{B.lots.push({id:nextId(B.lots,'L'),...data});if(!B.set.com&&comTyped)saveCom(com())}
-  clear();tab('home');save();
+  if(data.bank)localStorage.setItem('ax_lastbank_b'+F,data.bank);clear();tab('home');save();
 };
 $('sSave').onclick=()=>{
   applyCom();const{short,net,c,...d}=sellData();
   if(!(d.price>0&&d.qty>0&&d.fee>=0&&d.feeQ>=0))return alert('Escribe el monto y el precio.');
   if(short||!d.alloc.length)return alert('No tienes tanto disponible.');
-  d.note=$('sNote').value.trim();d.t=stamp('sDate');
+  d.bank=$('sBank').value;d.note=$('sNote').value.trim();d.t=stamp('sDate');
   if(edit)Object.assign(edit,d,{edited:new Date().toISOString()});else{B.sales.push({id:nextId(B.sales,'V'),...d});if(!B.set.com&&comTyped)saveCom(com())}
-  if(!edit&&net>0)window.coins?.();clear();tab('home');save();
+  if(d.bank)localStorage.setItem('ax_lastbank_s'+F,d.bank);if(!edit&&net>0)window.coins?.();clear();tab('home');save();
 };
 $('all').onclick=()=>{const avail=sum(picked(),l=>rem(l,edit?.id)),q=edit?avail-n($('sFeeQ').value):avail/(1+com().q/100),p=n($('sPrice').value);if($('sMode').value==='f'){if(!p)return alert('Pon primero el precio.');$('sAmt').value=(q*p).toFixed(2)}else $('sAmt').value=+q.toFixed(8);preview()};
 $('list').onclick=e=>{
@@ -267,8 +271,8 @@ $('list').onclick=e=>{
   const buy=id[0]==='L',arr=buy?B.lots:B.sales,x=arr.find(y=>y.id===id);
   if(d){if(buy&&B.sales.some(s=>s.alloc.some(a=>a[0]===id)))return alert('Borra primero las ventas de este lote.');if(confirm('¿Borrar esta operación?')){arr.splice(arr.indexOf(x),1);save()}return}
   clear();edit=x;tab(buy?'buy':'sell');
-  if(buy){$('bTitle').textContent='Editar compra '+id;$('bMode').value='a';$('bAmt').value=+(x.qty+(x.fq||0)).toFixed(8);$('bFeeQ').value=x.fq||'';$('bPrice').value=x.price;$('bFee').value=+(x.fee-(x.fq||0)*x.price).toFixed(2);$('bNote').value=x.note||'';$('bDate').value=local(x.t)}
-  else{$('sTitle').textContent='Editar venta';$('sDate').value=local(x.t);render();$('sLot').value=x.alloc.length===1&&[...$('sLot').options].some(o=>o.value===x.alloc[0][0])?x.alloc[0][0]:'FIFO';$('sMode').value='f';$('sAmt').value=+x.amt.toFixed(2);$('sPrice').value=x.price;$('sFee').value=x.fee;$('sFeeQ').value=x.feeQ;$('sNote').value=x.note||''}
+  if(buy){$('bTitle').textContent='Editar compra '+id;$('bMode').value='a';$('bAmt').value=+(x.qty+(x.fq||0)).toFixed(8);$('bFeeQ').value=x.fq||'';$('bPrice').value=x.price;$('bFee').value=+(x.fee-(x.fq||0)*x.price).toFixed(2);$('bBank').value=x.bank||'';$('bNote').value=x.note||'';$('bDate').value=local(x.t)}
+  else{$('sTitle').textContent='Editar venta';$('sDate').value=local(x.t);render();$('sLot').value=x.alloc.length===1&&[...$('sLot').options].some(o=>o.value===x.alloc[0][0])?x.alloc[0][0]:'FIFO';$('sMode').value='f';$('sAmt').value=+x.amt.toFixed(2);$('sPrice').value=x.price;$('sFee').value=x.fee;$('sFeeQ').value=x.feeQ;$('sNote').value=x.note||'';$('sBank').value=x.bank||''}
   preview();
 };
 for(const i of['mSell','mBuy'])$(i).onchange=()=>{B.market={sell:n($('mSell').value),buy:n($('mBuy').value),manual:true};if(B.market.sell&&B.market.buy)B.log=[...B.log,{date:new Date().toISOString(),...B.market}].slice(-2000);save()};
@@ -285,7 +289,7 @@ if(o.all){const list=Object.entries(o.all).filter(([p])=>/^[A-Z0-9]{2,6}\/[A-Z0-
 const to=/^[A-Z0-9]{2,6}\/[A-Z0-9]{2,6}$/.test(o.pair)?o.pair:o.v!==2?'USDT/DOP':P,x=fix(o);if(confirm('Esto reemplaza los datos de '+to+'. ¿Seguir?')){usePair(to);B=x;LOCK=false;save();load();render()}}catch{alert('Copia no válida. No se cambió nada.')}};
 $('csv').onclick=()=>{
   const q=v=>{let s=String(v??'');if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
-  const rows=[['tipo','fecha','hora','dia','par','monto','cantidad','precio','comision','comision_cripto','ganancia','margen_pct','nota'],...ops().map(x=>{const d=new Date(x.t);return[x.buy?'Compra':'Venta',d.toLocaleDateString('es-DO'),d.toTimeString().slice(0,5),d.toLocaleDateString('es-DO',{weekday:'long'}),P,+x.amt.toFixed(2),x.qty,x.price,+(x.fee-(x.fq||0)*x.price).toFixed(2),x.fq||x.feeQ||0,x.buy?'':+profit(x).toFixed(2),x.buy?'':+margin([x]).toFixed(2),x.note]})];
+  const rows=[['tipo','fecha','hora','dia','par','monto','cantidad','precio','comision','comision_cripto','ganancia','margen_pct','banco','nota'],...ops().map(x=>{const d=new Date(x.t);return[x.buy?'Compra':'Venta',d.toLocaleDateString('es-DO'),d.toTimeString().slice(0,5),d.toLocaleDateString('es-DO',{weekday:'long'}),P,+x.amt.toFixed(2),x.qty,x.price,+(x.fee-(x.fq||0)*x.price).toFixed(2),x.fq||x.feeQ||0,x.buy?'':+profit(x).toFixed(2),x.buy?'':+margin([x]).toFixed(2),bankName(x.bank),x.note]})];
   dl('analytix.csv',new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));
 };
 $('img').onclick=()=>{
@@ -298,6 +302,63 @@ $('img').onclick=()=>{
   put(new Date().toLocaleDateString('es-DO'),1760,40,'#848e9c');
   g.textAlign='center';g.fillStyle='#f0b90b';g.font='28px sans-serif';g.fillText('Silk Software',540,1900);c.toBlob(async b=>{const f=new File([b],'analytix-estado.png',{type:'image/png'});if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')dl(f.name,b)}}else dl(f.name,b)});
 };
+// ===== Carteras: un registro por banco. Vive en los datos de USDT/<moneda>, que ya se sincronizan y respaldan.
+function wBook(){const k='USDT/'+F;if(P===k)return B;try{const r=localStorage.getItem('ax2_'+k);return r?fix(JSON.parse(r)):blank()}catch{return null}}
+const wData=()=>{const b=wBook();return{banks:b?.banks||[],moves:b?.moves||[]}};
+function wStore(fn){const b=wBook();if(!b||LOCK)return alert('Guardado bloqueado: restaura una copia primero.'),false;b.banks??=[];b.moves??=[];fn(b);
+  if(b!==B){try{localStorage.setItem('ax2_USDT/'+F,JSON.stringify(b))}catch{return alert('No se pudo guardar. Libera espacio.'),false}}save();return true}
+const wId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const bankName=id=>wData().banks.find(x=>x.id===id)?.name||'';
+// Todos los movimientos de la moneda actual: compras, ventas (de cualquier cripto) y los anotados a mano.
+function wLedger(skip){
+  const books=[[P,B]];
+  for(const k of Object.keys(localStorage))if(k.startsWith('ax2_')&&k.endsWith('/'+F)&&k.slice(4)!==P)try{books.push([k.slice(4),fix(JSON.parse(localStorage.getItem(k)))])}catch{}
+  const out=wData().moves.map(m=>({bank:m.bank,t:m.t,v:m.v,text:m.text}));
+  for(const[pair,b]of books){const coin=pair.split('/')[0],skipIt=x=>pair===P&&x.id===skip;
+    for(const l of b.lots)if(l.bank&&!skipIt(l))out.push({bank:l.bank,t:l.t,v:-(l.qty*l.price+l.fee),text:'Compra de '+coin});
+    for(const x of b.sales)if(x.bank&&!skipIt(x))out.push({bank:x.bank,t:x.t,v:x.amt-x.fee,text:'Venta de '+coin})}
+  return out;
+}
+const wBal=(id,led)=>Math.round(sum(led.filter(m=>m.bank===id),m=>m.v)*100)/100;
+const signed=v=>(v<0?'− ':'+ ')+money(Math.abs(v));
+function wOptions(id,list,led,cur,extra=''){const e=$(id);e.innerHTML=extra+list.map(k=>`<option value="${esc(k.id)}">${esc(k.name)} · ${money(wBal(k.id,led))}</option>`).join('');if([...e.options].some(o=>o.value===cur))e.value=cur}
+function wRender(){
+  const{banks}=wData(),led=wLedger(),total=sum(banks,k=>wBal(k.id,led)),today=new Date().toDateString(),open_=new Set([...Q('#wList details[open]')].map(d=>d.dataset.id));
+  const q=sum(B.lots,l=>rem(l)),price=n(B.set.pub)||n($('mSell').value),val=q*price;
+  $('wsum').innerHTML=[['Total en bancos',money(total)],[A+' disponibles',qf(q)+(price?`<small>≈ ${money(val)} a ${fmt(price)}</small>`:'')],['Bancos + '+A,price||!q?money(total+val):'<small>Falta el precio de venta</small>']].map(([k,v])=>`<div class="metric"><label>${k}</label><strong>${v}</strong></div>`).join('');
+  $('wList').innerHTML=banks.map(k=>{const m=led.filter(x=>x.bank===k.id).sort((a,b)=>new Date(b.t)-new Date(a.t)),bal=wBal(k.id,led),h=m.filter(x=>new Date(x.t).toDateString()===today&&!x.text.startsWith('Saldo inicial'));
+    return`<div class="bk"><div class="row"><b>🏦 ${esc(k.name)}</b><button type="button" data-wdel="${esc(k.id)}" aria-label="Quitar banco">×</button></div><strong class="${bal<0?'dn':''}">${money(bal)}</strong><small>Hoy entró <span class="up">${money(sum(h.filter(x=>x.v>0),x=>x.v))}</span> · salió <span class="dn">${money(-sum(h.filter(x=>x.v<0),x=>x.v))}</span></small><details data-id="${esc(k.id)}"${open_.has(k.id)?' open':''}><summary>Ver registro (${m.length})</summary>${m.slice(0,30).map(x=>li(`${when(x.t)}<br><small>${esc(x.text)}</small>`,signed(x.v),x.v<0?'dn':'up')).join('')}</details></div>`}).join('')||'<small>Añade abajo cada banco que tengas, con lo que hay hoy en él.</small>';
+  $('wMovP').hidden=!banks.length;
+  const f=$('wFrom').value,t=$('wTo').value;wOptions('wFrom',banks,led,f);wOptions('wTo',banks,led,t);
+  for(const[id,key]of[['bBank','b'],['sBank','s']]){const e=$(id),cur=edit?e.value:e.value||localStorage.getItem('ax_lastbank_'+key+F)||'';
+    wOptions(id,banks,led,cur,`<option value="">${banks.length?'Sin banco':'Añade tus bancos en Carteras'}</option>`)}
+}
+function wForm(){const t=$('wType').value;$('wToL').hidden=$('wFeeL').hidden=t!=='tr';$('wAmtT').textContent=(t==='set'?'Saldo real que muestra el banco (':'Monto (')+F+')'}
+$('wType').onchange=wForm;
+$('wAdd').onclick=()=>{const name=$('wName').value.trim(),start=n($('wStart').value);if(!name)return alert('Escribe el nombre del banco.');
+  if(wData().banks.some(x=>x.name.toLowerCase()===name.toLowerCase()))return alert('Ese banco ya está.');
+  const id=wId('K');if(wStore(b=>{b.banks.push({id,name});b.moves.push({id:wId('M'),bank:id,t:new Date().toISOString(),v:start,text:'Saldo inicial'})}))$('wName').value=$('wStart').value=''};
+$('wSave').onclick=()=>{
+  const type=$('wType').value,from=$('wFrom').value,to=$('wTo').value,raw=$('wAmt').value.trim(),amt=n(raw),fee=Math.max(0,n($('wFee').value)),note=$('wNote').value.trim(),t=new Date().toISOString();
+  if(!from||!raw||(type!=='set'&&!(amt>0)))return alert('Elige el banco y escribe el monto.');
+  if(type==='tr'&&(!to||to===from))return alert('Elige dos bancos distintos.');
+  const add=(bank,v,text)=>({id:wId('M'),bank,t,v,text:note?text+': '+note:text});let list;
+  if(type==='tr')list=[add(from,-(amt+fee),'Pasado a '+bankName(to)+(fee?' (costo '+money(fee)+')':'')),add(to,amt,'Recibido de '+bankName(from))];
+  else if(type==='set'){const d=Math.round((amt-wBal(from,wLedger()))*100)/100;if(!d)return alert('El saldo ya coincide.');list=[add(from,d,'Corrección de saldo')]}
+  else list=[add(from,type==='in'?amt:-amt,type==='in'?'Entrada':'Salida')];
+  if(wStore(b=>b.moves.push(...list)))$('wAmt').value=$('wFee').value=$('wNote').value='';
+};
+$('wList').onclick=e=>{const id=e.target.dataset.wdel;if(!id)return;if(confirm('¿Quitar '+bankName(id)+' de la lista? Las compras y ventas no se borran.'))wStore(b=>{b.banks=b.banks.filter(x=>x.id!==id);b.moves=b.moves.filter(x=>x.bank!==id)})};
+// El precio se pone solo mientras no se haya escrito el monto ni se haya cambiado a mano.
+function autoPrice(){
+  if(edit)return $('bAuto').textContent=$('sAuto').textContent='';
+  for(const[k,v,from]of[['b',n($('mBuy').value),'del mercado'],['s',n(B.set.pub)||n($('mSell').value),n(B.set.pub)?'de tu anuncio publicado':'del mercado']]){
+    const e=$(k+'Price');if(!e.dataset.manual&&(!$(k+'Amt').value||!e.value)){e.value=v>0?v:''}
+    $(k+'Auto').textContent=e.dataset.manual||!e.value?'':'✔ Puesto solo '+from+'. Cámbialo si tu orden fue a otro precio.'}
+}
+for(const i of['bPrice','sPrice'])$(i).addEventListener('input',e=>{e.target.dataset.manual=1;autoPrice()});
+// Resumen antes de guardar: cripto, lote y cómo queda el banco.
+function wAfter(bank,delta){if(!bank)return'';const bal=wBal(bank,wLedger(edit?.id))+delta;return li(esc(bankName(bank))+' quedará en',money(bal),bal<0?'dn':'up')+(bal<0?'<small class="dn">⚠ El saldo anotado no alcanza. Revisa el banco.</small>':'')}
 const FIAT={DOP:'Peso dominicano',USD:'Dólar estadounidense',EUR:'Euro',COP:'Peso colombiano',VES:'Bolívar venezolano',MXN:'Peso mexicano',ARS:'Peso argentino',PEN:'Sol peruano',CLP:'Peso chileno',BRL:'Real brasileño',BOB:'Boliviano',PYG:'Guaraní',UYU:'Peso uruguayo',CRC:'Colón costarricense',GTQ:'Quetzal',HNL:'Lempira',NIO:'Córdoba'};
 let pairs;try{pairs=JSON.parse(localStorage.ax_pairs)}catch{}pairs=pairs||[];
 function fill(id,list,cur,label){$(id).innerHTML=[...new Set([...list,cur])].map(c=>`<option value="${esc(c)}">${esc(label(c))}</option>`).join('')+'<option value="+">Otra…</option>';$(id).value=cur}
@@ -310,7 +371,7 @@ let dp;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('ins
 addEventListener('storage',e=>{if(e.key==='ax2_'+P){load();render()}});
 navigator.storage?.persist?.();
 $('first').onclick=()=>document.querySelector('[data-t=buy]').click();
-pairList();load();render();
+wForm();pairList();load();render();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script><script>
 (()=>{
@@ -596,5 +657,5 @@ html #buy,html #sell,html #hist{max-width:none}
 #hist>.panel{min-height:46vh}#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px;align-content:start}
 #list>.li{border:1px solid #3a3320;border-radius:14px;padding:14px;background:#0b0e11aa}.metric strong{font-size:27px}}</style>
 <style>.px{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 8px}.px>div{border:1px solid #2b3139;background:#0b0e11aa;border-radius:14px;padding:12px;min-width:0;font-weight:700}.px b{display:block;font-size:clamp(28px,8vw,40px);line-height:1.2}.px small{font-weight:400;overflow-wrap:anywhere}
-#live>label{margin-top:0}.com[hidden],.fees[hidden],.comBox[hidden]{display:none}.com>b{display:block;margin-top:12px;color:#f0b90b}.comBox,.com{grid-column:1/-1}.fees{min-width:0}#live #banks th,#live #banks td{padding:9px 5px}</style>
-</body></html>
+.bk{border:1px solid #3a3320;border-radius:14px;padding:12px 14px;background:#0b0e11aa;margin-top:10px}.bk>strong{display:block;font-size:28px}.bk>small{display:block}.bk button{min-height:0;padding:2px 10px}.bk summary{cursor:pointer;padding:8px 0 0}#wMovP label[hidden]{display:none}@media(min-width:900px){#wallet.on{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#wsum,#wallet>.panel:nth-child(2){grid-column:1/-1}#wList{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.bk{margin:0}}#live>label{margin-top:0}.com[hidden],.fees[hidden],.comBox[hidden]{display:none}.com>b{display:block;margin-top:12px;color:#f0b90b}.comBox,.com{grid-column:1/-1}.fees{min-width:0}#live #banks th,#live #banks td{padding:9px 5px}</style>
+<style>@media(max-width:600px){html .tabs button{font-size:11px;padding-left:1px;padding-right:1px}}</style></body></html>
