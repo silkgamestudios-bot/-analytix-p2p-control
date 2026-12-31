@@ -138,6 +138,31 @@ async function checkAlerts(){
 }
 ready.then(()=>setTimeout(()=>checkAlerts().catch(()=>{}),20000));
 setInterval(()=>checkAlerts().catch(()=>{}),120000);
+// v33: tus órdenes P2P terminadas, leídas de TU cuenta de Binance con la clave de solo lectura.
+// La clave vive solo en las variables de Render; nunca llega al celular. Solo se lee: nada compra, vende ni mueve dinero.
+// Binance solo se consulta cuando la app abierta lo pide (no hay consultas en bucle con el servidor solo).
+const BKEY=process.env.BINANCE_API_KEY||'',BSEC=process.env.BINANCE_SECRET||process.env.BINANCE_API_SECRET||'',BUSER=String(process.env.BINANCE_P2P_USER||'').trim().toLowerCase(),BAPI=process.env.BINANCE_API_URL||'https://api.binance.com';
+let bOff=0;const bCache=new Map();
+const bErr=(c,m)=>({'-2015':'Binance rechazó la clave: revisa que tenga permiso de lectura y que no esté limitada a otra IP.','-2014':'La clave de Binance (BINANCE_API_KEY) no tiene el formato correcto.','-1022':'La firma no coincide: revisa BINANCE_SECRET.','-1021':'La hora del servidor no coincide con Binance. Intenta de nuevo.'})[String(c)]||('Binance respondió: '+String(m).slice(0,120));
+async function bGet(pth,params){
+  for(let tries=0;;tries++){
+    const q=new URLSearchParams({...params,recvWindow:'10000',timestamp:String(Date.now()+bOff)}).toString(),sig=crypto.createHmac('sha256',BSEC).update(q).digest('hex');
+    const r=await fetch(`${BAPI}${pth}?${q}&signature=${sig}`,{headers:{'X-MBX-APIKEY':BKEY},signal:AbortSignal.timeout(12000)}),j=await r.json().catch(()=>({}));
+    if(j.code===-1021&&!tries){try{const t=await(await fetch(BAPI+'/api/v3/time',{signal:AbortSignal.timeout(8000)})).json();bOff=t.serverTime-Date.now()}catch{}continue}
+    if(!r.ok||(j.code!==undefined&&j.code!=='000000'&&j.code!==0&&j.code!=='0'))throw Error(bErr(j.code,j.msg||j.message||('HTTP '+r.status)));
+    return j;
+  }
+}
+async function p2pOrders(since){
+  const end=Date.now(),start=Math.max(since,end-90*864e5),out=[];
+  for(const side of['BUY','SELL'])for(let a=start;a<end;a+=30*864e5){const b=Math.min(end,a+30*864e5);
+    for(let page=1;page<=20;page++){
+      const j=await bGet('/sapi/v1/c2c/orderMatch/listUserOrderHistory',{tradeType:side,startTimestamp:String(a),endTimestamp:String(b),page:String(page),rows:'100'}),d=Array.isArray(j.data)?j.data:[];
+      for(const o of d)out.push({n:String(o.orderNumber||''),side:o.tradeType==='SELL'||o.tradeType==='BUY'?o.tradeType:side,asset:String(o.asset||''),fiat:String(o.fiat||''),qty:+o.amount||0,total:+o.totalPrice||0,price:+o.unitPrice||0,fee:+o.commission||0,status:String(o.orderStatus||''),t:+o.createTime||0,who:String(o.counterPartNickName||'').slice(0,40),pay:String(o.payMethodName||'').slice(0,40)});
+      if(d.length<100)break;
+    }}
+  const seen=new Set();return out.filter(o=>/^\d{5,30}$/.test(o.n)&&o.status==='COMPLETED'&&o.qty>0&&o.price>0&&o.t>0&&!seen.has(o.n)&&seen.add(o.n));
+}
 async function account(req,res,p){
   const out=(code,o)=>send(res,code,'application/json',JSON.stringify(o));
   try{
@@ -196,6 +221,15 @@ async function account(req,res,p){
         return out(200,{});
       }
     }
+    if(p==='/api/binance'&&req.method==='GET'){
+      const on=!!(BKEY&&BSEC&&BUSER),mine=on&&u===BUSER,since=Number(new URL(req.url,'http://x').searchParams.get('since'));
+      if(!on)return out(200,{on,mine:false,keys:!!(BKEY&&BSEC),you:u}); // aún sin configurar: se le dice qué poner
+      if(!since||!mine)return out(200,{on,mine});
+      if(await limit('bin:'+u,30,3600))return out(429,{error:'Demasiadas consultas a Binance. Espera unos minutos.'});
+      const key=Math.floor(since/6e4)+'|'+Math.floor(Date.now()/6e4),c=bCache.get(key);
+      try{const orders=c||await p2pOrders(since);if(bCache.size>20)bCache.clear();bCache.set(key,orders);return out(200,{on,mine,orders,at:Date.now()})}
+      catch(e){return out(502,{error:e.message})}
+    }
     // Equipo: el dueño crea cuentas para sus empleados, les recarga USDT o pesos y les paga su comisión.
     if(p==='/api/me'&&req.method==='GET'){
       if(!rec?.boss){const t=unpack(await kv('GET','team:'+u))||{emps:{}};return out(200,{user:u,boss:null,emps:Object.keys(t.emps||{}).length})}
@@ -240,10 +274,10 @@ async function account(req,res,p){
 http.createServer((req,res)=>{
   const route=req.url.split('?')[0];
   if(route==='/api/config')return send(res,200,'application/json',JSON.stringify({google:GID}));
-  if(['/api/register','/api/login','/api/logout','/api/data','/api/google','/api/push','/api/me','/api/team'].includes(route))return account(req,res,route);
+  if(['/api/register','/api/login','/api/logout','/api/data','/api/google','/api/push','/api/me','/api/team','/api/binance'].includes(route))return account(req,res,route);
   if(req.method!=='GET'&&req.method!=='HEAD')return send(res,405,'text/plain','Method not allowed');
   let p=req.url.split('?')[0];
-  if(p==='/healthz'||p==='/api/health')return send(res,200,'application/json',JSON.stringify({ok:true,db,service:'analytix-p2p-control',version:32,awakeSince:new Date(started).toISOString(),lastSample:last,timestamp:new Date().toISOString()}));
+  if(p==='/healthz'||p==='/api/health')return send(res,200,'application/json',JSON.stringify({ok:true,db,service:'analytix-p2p-control',version:33,binance:!!(BKEY&&BSEC&&BUSER),awakeSince:new Date(started).toISOString(),lastSample:last,timestamp:new Date().toISOString()}));
   if(p==='/api/p2p'||p==='/api/history'){
     const q=new URLSearchParams(req.url.split('?')[1]),asset=q.get('asset'),fiat=q.get('fiat'),ok=/^[A-Z0-9]{2,6}$/;
     if(!ok.test(asset)||!ok.test(fiat))return send(res,400,'application/json','{"ok":false,"error":"par no válido"}');

@@ -21,6 +21,8 @@
     for(const key of['set','market']){const x=a[key]||{},y=b[key]||{};out[key]=(Number(x.u)||0)>(Number(y.u)||0)?x:y}
     const log=new Map();for(const list of[a.log,b.log])for(const r of Array.isArray(list)?list:[])if(r&&r.date)log.set(r.date,r);
     out.log=[...log.values()].sort((x,y)=>Date.parse(x.date)-Date.parse(y.date)).slice(-2000);
+    // Importación de Binance: se guarda hasta dónde ya se trajo (lo más reciente de los dos).
+    if(a.imp||b.imp){const x=a.imp||{},y=b.imp||{};out.imp={...x,...y,last:Math.max(Number(x.last)||0,Number(y.last)||0)};if((Number(x.u)||0)>(Number(y.u)||0))out.imp.from=x.from}
     // Borrados de más de 120 días ya no hacen falta.
     const old=Date.now()-120*864e5;for(const k of Object.keys(del))if(del[k]<old)delete del[k];
     out.del=del;

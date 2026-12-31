@@ -866,7 +866,7 @@ $('tHist').onclick=async e=>{const id=e.target.dataset.tu;if(!id||!confirm('¿An
 async function loadTeam(){if(!T.me||T.me.boss)return;try{T.team=await api('team')}catch{}teamView();cards()}
 window.axMe=async()=>{try{T.me=await api('me')}catch{return}
   const w=document.getElementById('who');if(w&&T.me.boss)w.textContent=(T.me.name||T.me.user)+' · equipo de '+T.me.boss.replace(/^g:.*/,'tu jefe');
-  applyFunds();mine();teamView();if(!T.me.boss&&(T.me.emps||!$('teamP').hidden))loadTeam();cards()};
+  applyFunds();mine();teamView();if(!T.me.boss&&(T.me.emps||!$('teamP').hidden))loadTeam();cards();binStatus()};
 setInterval(()=>{if(document.hidden||!T.me)return;if(T.me.boss)window.axMe();else if($('more').classList.contains('on'))loadTeam()},60000);
 document.querySelector('[data-t=more]').addEventListener('click',()=>{if(T.me&&!T.me.boss)loadTeam()});
 
@@ -891,6 +891,63 @@ $('close').onclick=()=>{
   L.push('','Analytix P2P');
   window.open('https://wa.me/?text='+encodeURIComponent(L.join('\n')));
 };
+
+// ---------- v33: traer tus órdenes P2P terminadas de Binance (solo lectura, solo el dueño)
+$('more').insertAdjacentHTML('afterbegin',`<div class="panel" id="binP" hidden><h2>Importar de Binance</h2><div id="binTxt"></div>
+<label>Traer órdenes desde<input id="binFrom" type="date"></label>
+<label class="row"><span>Traerlas solas al abrir la app</span><input type="checkbox" id="binAuto" style="width:auto"></label>
+<button class="go" id="binGo">⬇ Traer mis órdenes ahora</button><div id="binOut"></div></div>`);
+const BIN={st:null,busy:false,res:null};
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const rel=(a,b)=>Math.abs(a-b)/Math.max(Math.abs(b),1e-9);
+function binView(){
+  const st=BIN.st,on=!!st&&!T.me?.boss&&(st.mine||!st.on);$('binP').hidden=!on;if(!on)return;
+  if(!$('binFrom').value)$('binFrom').value=new Date(B.imp?.from||Date.now()-7*864e5).toISOString().slice(0,10);
+  $('binAuto').checked=localStorage.ax_binauto!=='0';
+  if(!st.on){$('binGo').hidden=true;$('binTxt').innerHTML=`<div class="out">${st.keys?'La clave de Binance ya está en el servidor.':'Falta poner la clave de Binance en Render (BINANCE_API_KEY y BINANCE_SECRET).'}<br>Tu usuario en esta app es <b>${esc(st.you||'')}</b>. En Render pon <b>BINANCE_P2P_USER</b> = <b>${esc(st.you||'')}</b> para que solo tú veas tus órdenes.</div>`;return}
+  $('binGo').hidden=false;const last=B.imp?.at;
+  $('binTxt').innerHTML=`<small>Solo lee tus órdenes terminadas; no compra, no vende ni mueve dinero. ${last?'Última vez: '+when(last)+'.':'Todavía no se ha traído nada.'}</small>`;
+}
+async function binStatus(){if(!T.me||T.me.boss)return;try{BIN.st=await api('binance')}catch{BIN.st=null}binView();if(BIN.st?.mine&&localStorage.ax_binauto!=='0'&&Date.now()-(B.imp?.at||0)>5*6e4)importNow(true)}
+async function importNow(auto){
+  if(BIN.busy||!BIN.st?.mine||LOCK)return;if(edit)return auto||alert('Termina primero de editar la operación.');
+  BIN.busy=true;$('binGo').disabled=true;$('binGo').textContent='Trayendo…';
+  try{
+    const from=Date.parse($('binFrom').value+'T00:00:00')||Date.now()-7*864e5,since=Math.max(from,(B.imp?.last||0)-36e5);
+    const r=await api('binance?since='+since),all=r.orders||[],list=all.filter(o=>o.asset===A&&o.fiat===F).sort((a,b)=>a.t-b.t);
+    const com=B.set.com||{b:0,t:'p'},banks=wData().banks,bankOf=pay=>{const p=norm(pay);if(p.length<3)return'';const k=banks.find(x=>{const q=norm(x.name);return q.length>=3&&(q.includes(p)||p.includes(q))});return k?k.id:''};
+    const has=id=>B.lots.some(x=>x.id===id)||B.sales.some(x=>x.id===id)||!!B.del?.[id],hasOrd=n=>B.lots.some(x=>x.ord===n)||B.sales.some(x=>x.ord===n);
+    let nb=0,ns=0,linked=0,old=0;const pend=[],now=Date.now();
+    for(const o of list){
+      const buy=o.side==='BUY',id=(buy?'L':'V')+o.n,iso=new Date(o.t).toISOString();
+      if(has(id)||hasOrd(o.n)){old++;continue}
+      // ¿Ya la anotaste a mano? Misma hora (±45 min), cantidad y precio: se une, no se duplica.
+      const pool=buy?B.lots:B.sales,m=pool.find(x=>!x.ord&&!x.fund&&!x.tr&&Math.abs(Date.parse(x.t)-o.t)<=27e5&&rel(buy?x.qty+(x.fq||0):x.qty,o.qty)<=.015&&rel(x.price,o.price)<=.005);
+      if(m){m.ord=o.n;m.u=now;if(!m.who&&o.who)m.who=o.who;linked++;REV++;continue}
+      const bank=bankOf(o.pay),bf=bankFee(com,o.total),note='Binance '+o.n.slice(-6);
+      if(buy){if(!(o.qty-o.fee>0))continue;B.lots.push({id,t:iso,qty:o.qty-o.fee,price:o.price,fee:bf+o.fee*o.price,fq:o.fee,bank,who:o.who,note,ord:o.n,u:now});nb++;REV++;continue}
+      // Venta: sale de tus compras más viejas anteriores a la orden.
+      let need=o.qty+o.fee;const alloc=[];
+      for(const l of open().filter(l=>Date.parse(l.t)<=o.t+6e4)){if(need<=1e-9)break;const r_=rem(l);let x=Math.min(need,r_);if(r_-x<dust())x=r_;need-=x;alloc.push([l.id,x])}
+      if(need>=dust()){pend.push(o);continue}
+      B.sales.push({id,t:iso,price:o.price,amt:o.total,qty:o.qty,fee:bf,feeQ:o.fee,alloc,bank,who:o.who,note,ord:o.n,u:now});ns++;REV++;
+    }
+    const maxT=Math.max(B.imp?.last||0,...list.map(o=>o.t)),firstPend=pend.length?Math.min(...pend.map(o=>o.t))-1:Infinity;
+    B.imp={...(B.imp||{}),from,last:Math.min(maxT,firstPend),at:now,u:now};save();
+    BIN.res={nb,ns,linked,old,pend,others:all.length-list.length};
+    if(nb||ns){window.coins?.();if(auto)aviso('⬇ Órdenes de Binance',`Traje ${nb} compra${nb===1?'':'s'} y ${ns} venta${ns===1?'':'s'}.`)}
+  }catch(e){BIN.res={err:e.message}}
+  finally{BIN.busy=false;$('binGo').disabled=false;$('binGo').textContent='⬇ Traer mis órdenes ahora';binOut();binView()}
+}
+function binOut(){const r=BIN.res;if(!r)return;
+  if(r.err)return $('binOut').innerHTML=`<div class="out dn">No se pudo traer: ${esc(r.err)}</div>`;
+  $('binOut').innerHTML=`<div class="out">${li('Compras nuevas',r.nb)}${li('Ventas nuevas',r.ns)}${li('Ya anotadas a mano (las uní)',r.linked)}${li('Ya estaban',r.old)}${r.others?li('De otras monedas',r.others):''}</div>`
+    +(r.pend.length?`<div class="out"><b class="dn">${r.pend.length} venta${r.pend.length===1?'':'s'} sin compras suficientes</b><br><small>Anota primero de dónde salieron esos ${A} (una compra o tu saldo inicial) y vuelve a tocar "Traer".</small>${r.pend.slice(0,8).map(o=>li(when(o.t)+(o.who?' · 👤 '+esc(o.who):''),qf(o.qty)+' a '+fmt(o.price),'dn')).join('')}</div>`:'');
+}
+$('binGo').onclick=()=>importNow(false);
+$('binAuto').onchange=()=>{localStorage.ax_binauto=$('binAuto').checked?'1':'0'};
+$('binFrom').onchange=()=>{B.imp={...(B.imp||{}),from:Date.parse($('binFrom').value+'T00:00:00')||undefined,u:Date.now()};save()};
+setInterval(()=>{if(!document.hidden&&BIN.st?.mine&&localStorage.ax_binauto!=='0')importNow(true)},5*6e4);
 
 const R=render;render=function(){R();try{clients();cards();if(T.me?.boss)mine()}catch(e){console.error(e)}};
 render();

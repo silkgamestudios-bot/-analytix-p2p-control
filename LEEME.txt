@@ -1,5 +1,29 @@
-ANALYTIX P2P v32 · Silk Software
+ANALYTIX P2P v33 · Silk Software
 ==================================
+
+NUEVO EN LA v33: TRAER TUS ÓRDENES DE BINANCE
+- Más → "Importar de Binance": trae solas tus órdenes P2P terminadas (compras y ventas) de tu
+  cuenta de Binance. Solo LEE: no compra, no vende ni mueve dinero.
+- No duplica: si ya anotaste esa operación a mano (misma hora ±45 min, misma cantidad y precio),
+  la une con la tuya. Lo que borres no vuelve a aparecer.
+- Las ventas salen de tus compras más viejas. Si una venta no tiene compras suficientes, queda
+  "pendiente" hasta que anotes de dónde salieron esos USDT.
+- Pone el banco si el nombre del método de pago se parece a uno de tus bancos en Carteras, y el
+  apodo del cliente.
+- Binance solo se consulta cuando la app está abierta: al abrirla y cada 5 minutos. Con el servidor
+  dormido no gasta nada; al despertar se pone al día desde la última orden que trajo.
+- Solo el dueño ve sus órdenes. Los empleados no ven este panel.
+
+VARIABLES PARA RENDER (servicio analytix-p2p-control → Environment)
+  BINANCE_API_KEY   = la misma clave de solo lectura que usa Karavan
+  BINANCE_SECRET    = el secreto de esa misma clave
+  BINANCE_P2P_USER  = el usuario con el que TÚ entras a Analytix (en minúsculas)
+La clave queda solo en Render; nunca llega al celular.
+
+ARCHIVOS QUE CAMBIAN EN LA v33: index.html, server.js, merge.js, sw.js, LEEME.txt
+(las fotos y el sonido de la v32 se quedan como están)
+
+--- LO QUE TRAJO LA v32 ---
 
 QUÉ TRAE
 - La app pesa 91 KB comprimida (antes 1.2 MB). Las fotos y el sonido van aparte y el celular los guarda.
@@ -39,6 +63,9 @@ de precios queda con huecos. Con la app abierta, los avisos y el sonido funciona
 Para que funcionen las 24 horas, este servicio necesita un plan pagado de Render (Starter).
 
 NO VERIFICADO
+- La importación la probé con un Binance de prueba, no con tu cuenta. Si tu clave está limitada a la
+  IP de otro servidor, Binance la rechaza y la app te lo dice.
+- La comisión de Binance de cada orden la tomé como USDT descontados (igual que la anotas a mano).
 - No pude probar contra Binance de verdad (desde donde trabajo está bloqueado). Lo probé con un
   Binance y un Upstash de prueba en mi computadora.
 - No probé un aviso real en un celular ni el instalador de la app (service worker).
