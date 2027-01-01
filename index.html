@@ -132,6 +132,8 @@ const cost=s=>s.alloc.reduce((t,[i,q])=>{const l=lotOf(i);return t+(l?q*unit(l):
 const open=skip=>{const f=()=>B.lots.filter(l=>rem(l,skip)>=dust()).sort((a,b)=>new Date(a.t)-new Date(b.t));return skip?f():memo('open',f)};
 // Números únicos: dos celulares ya no crean la misma compra con el mismo número.
 const nextId=(a,p)=>{let id;do id=p+(Date.now()*100+Math.floor(Math.random()*100));while(a.some(x=>x.id===id));return id};
+const EMP=()=>!!window.AXT?.me?.boss; // empleado: ve sus lotes y su comisión, no la ganancia del negocio
+const myPct=()=>window.AXT?.me?.boss?Number(window.AXT.me.pct)||0:0; // empleado: su % sobre la ganancia de cada venta
 const real=()=>memo('real',()=>B.sales.filter(x=>!x.tr)); // ventas de verdad (sin recargas a empleados)
 const lab=id=>memo('lab',()=>{const m={};for(const a of[B.lots,real()])[...a].sort((x,y)=>Date.parse(x.t)-Date.parse(y.t)||(x.id<y.id?-1:1)).forEach((x,i)=>m[x.id]=x.id[0]+(i+1));return m})[id]||id;
 const findWho=v=>{v=String(v||'').trim().toLowerCase();return v?wData().clients.find(c=>c.name.toLowerCase()===v):null};
@@ -180,6 +182,7 @@ function detBuy(q,p,bank,fq){const net=q-fq,tot=q*p+bank;if(!(q>0&&p>0&&net>0))r
   return li('Cripto a '+fmt(p),money(q*p))+li('Cargo / impuesto del banco',money(bank))+li('Binance ('+qf(fq)+')',money(fq*p))+li('Total que pagas',money(tot))+li('Te llegan',qf(net))+li('Costo real por 1 '+A,money(tot/net))+`<small>Por unidad: precio ${fmt(p)} + banco ${fmt(bank/net,3)} + Binance ${fmt(fq*p/net,3)}</small>`}
 function detSale(q,p,bank,fq,c){const u=c/(q+fq),g=q*p-bank-c;
   return li('Recibes ('+qf(q)+' a '+fmt(p)+')',money(q*p))+li('Costo de lo vendido ('+fmt(u)+' c/u)','− '+money(q*u))+li('Cargo / impuesto del banco','− '+money(bank))+li('Binance ('+qf(fq)+')','− '+money(fq*u))+li('Ganancia neta',money(g)+' ('+fmt(c?g/c*100:0)+'%)',g>=0?'up':'dn')+`<small>Por 1 ${A}: venta ${fmt(p)} − costo ${fmt(u)} − banco ${fmt(bank/q,3)} − Binance ${fmt(fq*u/q,3)} = <b>${fmt(g/q,3)}</b></small>`}
+const detShow=(...a)=>EMP()?detSale(...a).replace(/<div class="li row"><span>Ganancia neta[\s\S]*$/,''):detSale(...a);
 const bkPct=()=>{const c=B.set.com;return c&&c.t==='p'?c.b/100:0};
 // v32: un solo modelo de comisiones para todo (precio mínimo, boletín, avisos, estrategia).
 const CM=()=>{const c=B.set.com;return c&&(c.b||c.q||c.qb)?c:null};
@@ -193,18 +196,18 @@ function preview(){
   const p=n($('bPrice').value),x=n($('bAmt').value),f=$('bMode').value==='f',q=f?(p?x/p:0):x;
   $('bPrev').innerHTML=detBuy(q,p,n($('bFee').value),n($('bFeeQ').value))+(q>0&&p>0?wAfter($('bBank').value,-(q*p+n($('bFee').value))):'');
   const s=sellData();
-  $('sPrev')[s.qty&&s.price&&!s.short?'innerHTML':'textContent']=!s.qty||!s.price?'Disponible: '+qf(picked().reduce((t,l)=>t+rem(l,edit?.id),0)):s.short?'No tienes tanto disponible.':li(A+' vendidos','<span style="font-size:22px">'+qf(s.qty)+'</span>')+li('Sale del lote',s.alloc.map(a=>lab(a[0])+' ('+qf(a[1])+')').join(', '))+detSale(s.qty,s.price,s.fee,s.feeQ,s.c)+wAfter($('sBank').value,s.amt-s.fee);
+  $('sPrev')[s.qty&&s.price&&!s.short?'innerHTML':'textContent']=!s.qty||!s.price?'Disponible: '+qf(picked().reduce((t,l)=>t+rem(l,edit?.id),0)):s.short?'No tienes tanto disponible.':li(A+' vendidos','<span style="font-size:22px">'+qf(s.qty)+'</span>')+li('Sale del lote',s.alloc.map(a=>lab(a[0])+' ('+qf(a[1])+')').join(', '))+detShow(s.qty,s.price,s.fee,s.feeQ,s.c)+(myPct()?li('Tu comisión ('+fmt(myPct(),0)+'%)',money(Math.max(0,s.net)*myPct()/100),'up'):'')+wAfter($('sBank').value,s.amt-s.fee);
 }
 function flota(sell){
   const price=n(B.set.pub)||sell,left=sum(B.lots,l=>rem(l)),inv=sum(B.lots,l=>rem(l)*unit(l)),cm=B.set.com,own=cm&&(cm.b||cm.q);
   const q=own?left/(1+cm.q/100):left,gross=q*price,bank=own?bankFee(cm,gross):0,bin=own?(left-q)*price:0,other=own?0:gross*Math.min(50,n(B.set.sellFee))/100;
   const net=gross-bank-other,g=net-inv,show=left>0&&price>0,cls=x=>x<0?'dn':'up',done=sum(B.sales,profit);
   const paid=sum(B.lots,l=>l.fee-(l.fq||0)*l.price)+sum(B.sales,x=>x.fee),paidQ=sum(B.lots,l=>l.fq||0)+sum(B.sales,x=>x.feeQ||0);
-  $('fmHead').innerHTML=`Mi balance<b>${qf(left)}</b>${show?`<span class="${cls(g)}">${g<0?'−':'+'}${money(Math.abs(g))}</span>`:''}`;
+  $('fmHead').innerHTML=`Mi balance<b>${qf(left)}</b>${show&&!EMP()?`<span class="${cls(g)}">${g<0?'−':'+'}${money(Math.abs(g))}</span>`:''}`;
   if(document.activeElement!==$('fmPrice'))$('fmPrice').value=price||'';
   $('fmData').innerHTML=`<h3>Lo que tienes</h3>`+li('Disponible',qf(left))+li('Te costó',money(inv))+li('Costo por 1 '+A,left?money(inv/left):'—')
-    +`<h3>Si vendes todo a tu precio</h3>`+(show?li('Venta',money(gross))+(own?li('Banco / impuesto','− '+money(bank))+li('Binance','− '+money(bin)):li('Comisiones','− '+money(other)))+li('Te queda',money(net))+li(g<0?'Pérdida':'Ganancia',money(g)+' ('+fmt(inv?g/inv*100:0)+'%)',cls(g))+(own||n(B.set.sellFee)?'':'<small>Sin comisión configurada: ponla en Más → Mi comisión.</small>'):'<small>Registra una compra para ver el cálculo.</small>')
-    +`<h3>Ya vendido</h3>`+li('Cobrado',money(sum(real(),x=>x.amt-x.fee)))+li('Ganancia realizada',money(done),cls(done))+li('Banco / impuestos pagados',money(paid))+li('Binance pagado',qf(paidQ));
+    +`<h3>Si vendes todo a tu precio</h3>`+(show?li('Venta',money(gross))+(own?li('Banco / impuesto','− '+money(bank))+li('Binance','− '+money(bin)):li('Comisiones','− '+money(other)))+li('Te queda',money(net))+(EMP()?'':li(g<0?'Pérdida':'Ganancia',money(g)+' ('+fmt(inv?g/inv*100:0)+'%)',cls(g)))+(own||n(B.set.sellFee)?'':'<small>Sin comisión configurada: ponla en Más → Mi comisión.</small>'):'<small>Registra una compra para ver el cálculo.</small>')
+    +`<h3>Ya vendido</h3>`+li('Cobrado',money(sum(real(),x=>x.amt-x.fee)))+(EMP()?'':li('Ganancia realizada',money(done),cls(done)))+li('Banco / impuestos pagados',money(paid))+li('Binance pagado',qf(paidQ));
 }
 $('fmHead').onclick=()=>$('fm').classList.toggle('open');
 $('fmPrice').oninput=()=>{B.set.pub=n($('fmPrice').value);flota(n($('mSell').value))};
@@ -230,10 +233,10 @@ function lado(sell,buy){
 function calc(){
   const sell=n($('mSell').value),buy=n($('mBuy').value),t=n(B.set.target),c=feeSell()+feeBuy()+fxU();
   const cb=costIn(buy),gan=netOut(sell)-cb,min=minOut(cb,t);
-  let h=sell&&buy?`<div class="out">Compras a <b>${money(buy)}</b> y vendes a <b>${money(sell)}</b>: ${gan>0?'ganas':'pierdes'} <b class="${gan>0?'up':'dn'}">${money(Math.abs(gan))}</b> por ${A} (<b>${fmt(gan/cb*100)}%</b>${c?', con comisiones':''}).<br>Precio MÍNIMO de venta para tu meta de ${fmt(t)}%: <b>${money(min)}</b>${sell>=min-1e-9?' ✅ tu precio ya la cumple.':''}</div>`:'';
+  let h=sell&&buy&&!EMP()?`<div class="out">Compras a <b>${money(buy)}</b> y vendes a <b>${money(sell)}</b>: ${gan>0?'ganas':'pierdes'} <b class="${gan>0?'up':'dn'}">${money(Math.abs(gan))}</b> por ${A} (<b>${fmt(gan/cb*100)}%</b>${c?', con comisiones':''}).<br>Precio MÍNIMO de venta para tu meta de ${fmt(t)}%: <b>${money(min)}</b>${sell>=min-1e-9?' ✅ tu precio ya la cumple.':''}</div>`:'';
   flota(sell);lado(sell,buy);$('mAuto').hidden=!B.market.manual;
   const ol=open();for(const l of ol.slice(0,15)){const u=unit(l),r=rem(l),g=netOut(sell)-u,pc=g/u*100,goal=minOut(u,t);
-    h+=`<div class="out"><b>${lab(l.id)}: ${qf(r)}</b> (te costó ${fmt(u)})<br>`+(sell?`Ganas <b class="${g>0?'up':'dn'}">${fmt(pc)}%</b>: ${money(g)} por cada ${A}, ${money(g*r)} en el lote.<br>${pc>=t?'✅ Buen momento: cumple tu meta.':g>0?'🟡 Ganas, pero menos que tu meta.':'⛔ Espera: ahora perderías.'}<br>`:'')+`Precio mínimo para ganar ${fmt(t)}%: <b>${money(goal)}</b>${sell>=goal?' (el tuyo ya lo supera)':''}.</div>`}
+    h+=`<div class="out"><b>${lab(l.id)}: ${qf(r)}</b> (te costó ${fmt(u)})<br>`+(sell?`${EMP()?'':`Ganas <b class="${g>0?'up':'dn'}">${fmt(pc)}%</b>: ${money(g)} por cada ${A}, ${money(g*r)} en el lote.<br>`}${pc>=t?'✅ Buen momento: cumple tu meta.':g>0?'🟡 Ganas, pero menos que tu meta.':'⛔ Espera: ahora perderías.'}<br>`:'')+`Precio mínimo para ganar ${fmt(t)}%: <b>${money(goal)}</b>${sell>=goal?' (el tuyo ya lo supera)':''}.</div>`}
   if(ol.length>15)h+=`<small>Y ${ol.length-15} lotes más con ${qf(sum(ol.slice(15),l=>rem(l)))}.</small>`;
   $('calc').innerHTML=h||'<div class="out">Registra una compra y aquí verás a cuánto vender.</div>';
   if($('sell').classList.contains('on')||$('buy').classList.contains('on'))preview();
@@ -247,19 +250,19 @@ function analysis(){
   const hours={};real().forEach(s=>(hours[new Date(s.t).getHours()]??=[]).push(s));
   const best=Object.entries(hours).sort((a,b)=>margin(b[1])-margin(a[1])).slice(0,3),busy=Object.entries(hours).sort((a,b)=>sum(b[1],x=>x.amt)-sum(a[1],x=>x.amt))[0];
   let q=0,h=0;real().forEach(s=>s.alloc.forEach(([i,u])=>{const l=B.lots.find(x=>x.id===i);if(l){q+=u;h+=u*(new Date(s.t)-new Date(l.t))/36e5}}));
-  $('ana').innerHTML=[1,7,30].map(d=>`<div class="li">${d===1?'Hoy':d+' días'}: <b>${money(sum(since(d),profit))}</b> en ${since(d).length} venta${since(d).length===1?'':'s'}</div>`).join('')+
-  (best.length?`<div class="li">Mejores horas por ganancia:<br>${best.map(([k,a])=>`${k}:00, ${fmt(margin(a))}% (${a.length} venta${a.length===1?'':'s'})`).join('<br>')}</div><div class="li">Hora en que más vendes: ${busy[0]}:00</div><div class="li">Tardas en vender: ${fmt(h/q,1)} horas</div>${real().length<30?'<small>Con menos de 30 ventas, las horas son solo una pista.</small>':''}`:'<small>Registra ventas para ver tus mejores horas.</small>');
+  $('ana').innerHTML=[1,7,30].map(d=>`<div class="li">${d===1?'Hoy':d+' días'}: ${EMP()?'':`<b>${money(sum(since(d),profit))}</b> en `}${since(d).length} venta${since(d).length===1?'':'s'}</div>`).join('')+
+  (best.length&&!EMP()?`<div class="li">Mejores horas por ganancia:<br>${best.map(([k,a])=>`${k}:00, ${fmt(margin(a))}% (${a.length} venta${a.length===1?'':'s'})`).join('<br>')}</div><div class="li">Hora en que más vendes: ${busy[0]}:00</div><div class="li">Tardas en vender: ${fmt(h/q,1)} horas</div>${real().length<30?'<small>Con menos de 30 ventas, las horas son solo una pista.</small>':''}`:'<small>Registra ventas para ver tus mejores horas.</small>');
 }
 function render(){if(window.extra)setTimeout(window.extra);
   const all=sum(B.sales,profit),out=Math.max(0,all)*(1-n(B.set.reinvest)/100),left=sum(B.lots,l=>rem(l));
   Q('.a').forEach(e=>e.textContent=A);Q('.f').forEach(e=>e.textContent=F);
-  $('cards').innerHTML=[['Ganancia hoy',money(sum(since(1),profit))],['Ganancia total',money(all)+`<small>Retiro sugerido ${money(out)}</small>`],[A+' disponibles',qf(left)+`<small>Invertido ${money(sum(B.lots,l=>rem(l)*unit(l)))}</small>`],['En bancos',wData().banks.length?money(sum(wData().banks,k=>wBal(k.id,wLedger()))):'<small>Añádelos en Carteras</small>'],['Capital estimado',n(B.set.capital)?money(n(B.set.capital)+all):'<small>Pon tu capital en Más</small>']].map(([k,v])=>`<div class="metric"><label>${k}</label><strong>${v}</strong></div>`).join('');
+  $('cards').innerHTML=[['Ganancia hoy',money(sum(since(1),profit))],['Ganancia total',money(all)+`<small>Retiro sugerido ${money(out)}</small>`],[A+' disponibles',qf(left)+`<small>Invertido ${money(sum(B.lots,l=>rem(l)*unit(l)))}</small>`],['En bancos',wData().banks.length?money(sum(wData().banks,k=>wBal(k.id,wLedger()))):'<small>Añádelos en Carteras</small>'],['Capital estimado',n(B.set.capital)?money(n(B.set.capital)+all):'<small>Pon tu capital en Más</small>']].filter(([k])=>!EMP()||!/Ganancia|Capital/.test(k)).map(([k,v])=>`<div class="metric"><label>${k}</label><strong>${v}</strong></div>`).join('');
   const sel=$('sLot').value;
   $('sLot').innerHTML='<option value="FIFO">Automático</option>'+open(edit?.id).map(l=>`<option value="${l.id}">${lab(l.id)}: ${qf(rem(l,edit?.id))} a ${fmt(l.price)}</option>`).join('');
   if([...$('sLot').options].some(o=>o.value===sel))$('sLot').value=sel;
-  const all_=ops().reverse(),lim_=window.histN||150;$('list').innerHTML=all_.slice(0,lim_).map(x=>`<div class="li row"><div><b class="${x.buy?'up':'dn'}">${x.buy?(x.fund?'Recarga recibida':'Compra'):x.tr?'Recarga a empleado':'Venta'}</b> ${x.tr?'':lab(x.id)+' · '}${when(x.t)}${x.edited?' (editado)':''}<br>${money(x.amt)}, ${qf(x.qty)} a ${fmt(x.price)}${x.fq?'<br>Binance '+qf(x.fq):''}${x.buy||x.tr?'':`<br>Ganancia ${money(profit(x))}`}<small>${x.who?'👤 '+esc(x.who)+' · ':''}${x.bank&&bankName(x.bank)?'🏦 '+esc(bankName(x.bank))+' · ':''}${esc(x.note)}${x.ord&&!String(x.note||'').includes('Binance')?' · 🔗 Binance '+esc(String(x.ord).slice(-6)):''}</small></div><div><button data-e="${x.id}">Editar</button> <button data-d="${x.id}">Borrar</button></div></div>`).join('')||'<div class="vac">Todavía no hay operaciones.<button data-go="buy">Registrar mi primera compra</button></div>';
+  const all_=ops().reverse(),lim_=window.histN||150;$('list').innerHTML=all_.slice(0,lim_).map(x=>`<div class="li row"><div><b class="${x.buy?'up':'dn'}">${x.buy?(x.fund?'Recarga recibida':'Compra'):x.tr?'Recarga a empleado':'Venta'}</b> ${x.tr?'':lab(x.id)+' · '}${when(x.t)}${x.edited?' (editado)':''}<br><b>${qf(x.qty)}</b> · <b>${money(x.amt)}</b> <small style="display:inline">a ${fmt(x.price)}</small>${x.fq?'<br>Binance '+qf(x.fq):''}${x.buy||x.tr?'':`<br>${myPct()?`<b class="up">Tu comisión (${fmt(myPct(),0)}%): ${money(Math.max(0,profit(x))*myPct()/100)}</b>`:`Ganancia ${money(profit(x))}`}`}<small>${x.who?'👤 '+esc(x.who)+' · ':''}${x.bank&&bankName(x.bank)?'🏦 '+esc(bankName(x.bank))+' · ':''}${esc(x.note)}${x.ord&&!String(x.note||'').includes('Binance')?' · 🔗 Binance '+esc(String(x.ord).slice(-6)):''}</small></div><div>${EMP()&&(x.ord||x.fund)?'<small>🔒 '+(x.fund?'Recarga':'De Binance')+'</small>':`<button data-e="${x.id}">Editar</button> <button data-d="${x.id}">Borrar</button>`}</div></div>`).join('')||'<div class="vac">Todavía no hay operaciones.<button data-go="buy">Registrar mi primera compra</button></div>';
   if(all_.length>lim_)$('list').insertAdjacentHTML('beforeend',`<button data-more="1" class="go">Ver ${Math.min(150,all_.length-lim_)} más (quedan ${all_.length-lim_})</button>`);
-  $('hsum').innerHTML=[['Total comprado',money(sum(B.lots,l=>l.qty*l.price))],['Total vendido',money(sum(real(),x=>x.amt))],['Ganancia total',`<span class="${all<0?'dn':'up'}">${money(all)}</span>`],['Operaciones',ops().length]].map(([k,v])=>`<div class="metric"><label>${k}</label><strong>${v}</strong></div>`).join('');
+  $('hsum').innerHTML=[['Total comprado',money(sum(B.lots,l=>l.qty*l.price))],['Total vendido',money(sum(real(),x=>x.amt))],['Ganancia total',`<span class="${all<0?'dn':'up'}">${money(all)}</span>`],['Operaciones',ops().length]].filter(([k])=>!EMP()||!/Ganancia/.test(k)).map(([k,v])=>`<div class="metric"><label>${k}</label><strong>${v}</strong></div>`).join('');
   wRender();calc();analysis();preview();draw();
 }
 function tab(t){Q('section').forEach(s=>s.classList.toggle('on',s.id===t));Q('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));scrollTo(0,0)}
@@ -293,6 +296,7 @@ $('list').onclick=e=>{
   const{e:ed,d}=e.target.dataset,id=ed||d;if(!id)return;
   const buy=id[0]==='L',arr=buy?B.lots:B.sales,x=arr.find(y=>y.id===id);
   if(x?.tr)return alert('Esta es una recarga a un empleado. Se anula en Más → Mi equipo.');
+  if(EMP()&&(x?.ord||x?.fund))return alert('Esta operación viene de Binance o es una recarga: no se puede cambiar.');
   if(d){if(buy&&B.sales.some(s=>s.alloc.some(a=>a[0]===id)))return alert('Borra primero las ventas de este lote.');if(confirm('¿Borrar esta operación?')){arr.splice(arr.indexOf(x),1);(B.del??={})[id]=Date.now();save()}return}
   clear();edit=x;tab(buy?'buy':'sell');
   if(buy){$('bTitle').textContent='Editar compra '+lab(id);$('bMode').value='a';$('bAmt').value=+(x.qty+(x.fq||0)).toFixed(8);$('bFeeQ').value=x.fq||'';$('bPrice').value=x.price;$('bFee').value=+(x.fee-(x.fq||0)*x.price).toFixed(2);$('bBank').value=x.bank||'';$('bNote').value=x.note||'';$('bWho').value=x.who||'';$('bDate').value=local(x.t)}
@@ -313,7 +317,7 @@ if(o.all){const list=Object.entries(o.all).filter(([p])=>/^[A-Z0-9]{2,6}\/[A-Z0-
 const to=/^[A-Z0-9]{2,6}\/[A-Z0-9]{2,6}$/.test(o.pair)?o.pair:o.v!==2?'USDT/DOP':P,x=fix(o);if(confirm('Esto reemplaza los datos de '+to+'. ¿Seguir?')){usePair(to);B=x;LOCK=false;save();load();render()}}catch{alert('Copia no válida. No se cambió nada.')}};
 $('csv').onclick=()=>{
   const q=v=>{let s=String(v??'');if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'};
-  const rows=[['tipo','numero','fecha','hora','dia','par','monto','cantidad','precio','comision','comision_cripto','ganancia','margen_pct','banco','cliente','nota'],...ops().map(x=>{const d=new Date(x.t);return[x.buy?(x.fund?'Recarga recibida':'Compra'):x.tr?'Recarga a empleado':'Venta',lab(x.id),d.toLocaleDateString('es-DO'),d.toTimeString().slice(0,5),d.toLocaleDateString('es-DO',{weekday:'long'}),P,+x.amt.toFixed(2),x.qty,x.price,+(x.fee-(x.fq||0)*x.price).toFixed(2),x.fq||x.feeQ||0,x.buy?'':+profit(x).toFixed(2),x.buy||x.tr?'':+margin([x]).toFixed(2),bankName(x.bank),x.who||'',x.note]})];
+  const rows=[['tipo','numero','fecha','hora','dia','par','monto','cantidad','precio','comision','comision_cripto','ganancia','margen_pct','banco','cliente','nota'],...ops().map(x=>{const d=new Date(x.t);return[x.buy?(x.fund?'Recarga recibida':'Compra'):x.tr?'Recarga a empleado':'Venta',lab(x.id),d.toLocaleDateString('es-DO'),d.toTimeString().slice(0,5),d.toLocaleDateString('es-DO',{weekday:'long'}),P,+x.amt.toFixed(2),x.qty,x.price,+(x.fee-(x.fq||0)*x.price).toFixed(2),x.fq||x.feeQ||0,x.buy||x.tr||EMP()?'':+profit(x).toFixed(2),x.buy||x.tr||EMP()?'':+margin([x]).toFixed(2),bankName(x.bank),x.who||'',x.note]})];
   dl('analytix.csv',new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));
 };
 $('img').onclick=()=>{
@@ -423,7 +427,7 @@ function plan(){const l=open(),left=sum(l,x=>rem(x)),avg=left?sum(l,x=>rem(x)*un
   if(m){h+=li('Margen del mercado ahora',fmt((($('pMode').value==='m'?m.buy/m.sell:m.sell/m.buy)-1)*100)+'%')+li('Disponible en 5 anuncios (compra / venta)',fmt(m.bv,0)+' / '+fmt(m.sv,0))}
   $('plan').innerHTML=(h||'<small>Registra una compra para recibir una sugerencia.</small>')+'<small>Guía calculada con tus datos y los anuncios del momento; no garantiza ganancias.</small>'}
 function extra(){if(!$('own'))return;own();plan();kalc();
-  $('det').innerHTML=[...real()].reverse().slice(0,20).map(x=>`<details class="li"><summary>${lab(x.id)} · ${when(x.t)} · ${money(profit(x))}</summary>${detSale(x.qty,x.price,x.fee,x.feeQ||0,cost(x))}</details>`).join('')||'<small>Todavía no hay ventas.</small>'}
+  $('det').innerHTML=[...real()].reverse().slice(0,20).map(x=>`<details class="li"><summary>${lab(x.id)} · ${when(x.t)} · ${EMP()?'tu '+fmt(myPct(),0)+'%: '+money(Math.max(0,profit(x))*myPct()/100):money(profit(x))}</summary>${detShow(x.qty,x.price,x.fee,x.feeQ||0,cost(x))}${myPct()?li('Tu comisión ('+fmt(myPct(),0)+'% de la ganancia)',money(Math.max(0,profit(x))*myPct()/100),'up'):''}${x.who||x.ord?`<small>${x.who?'👤 '+esc(x.who):''}${x.bank&&bankName(x.bank)?' · 🏦 '+esc(bankName(x.bank)):''}${x.ord?' · Binance '+esc(String(x.ord).slice(-6)):''}</small>`:''}</details>`).join('')||'<small>Todavía no hay ventas.</small>'}
 window.extra=extra; // v32: ahora se refresca al guardar, aunque Binance no responda
 $('pType').value=localStorage.ax_type||'';
 $('pType').onchange=()=>{localStorage.ax_type=$('pType').value;p2p()};
@@ -635,7 +639,7 @@ const snapOf=o=>JSON.stringify(Object.fromEntries(Object.keys(o).filter(mine).so
 const here=()=>Object.fromEntries(Object.keys(L).filter(mine).map(k=>[k,L.getItem(k)]));
 function apply(d){
   if(edit)return false; // si estás editando una operación, se junta en el próximo intento
-  const M=window.AXM,cur=here(),srv=Object.fromEntries(Object.entries(d.data||{}).filter(([k])=>mine(k))),both=M?M.mergeData(srv,cur):srv;
+  const M=window.AXM,cur=here(),srv=Object.fromEntries(Object.entries(d.data||{}).filter(([k])=>mine(k)));if(window.AXT?.me?.boss)for(const[k,v]of Object.entries(srv)){if(!k.startsWith('ax2_')||!cur[k])continue;try{const a=JSON.parse(v),b=JSON.parse(cur[k]);let ch=0;for(const L2 of['lots','sales'])for(const x of a[L2]||[])if((x.ord||x.fund)&&!a.del?.[x.id]){if(b.del?.[x.id]){delete b.del[x.id];ch=1}const i=(b[L2]||[]).findIndex(y=>y.id===x.id);if(i<0){(b[L2]??=[]).push(x);ch=1}else if(JSON.stringify(b[L2][i])!==JSON.stringify(x)){b[L2][i]=x;ch=1}}if(ch)cur[k]=JSON.stringify(b)}catch{}}const both=M?M.mergeData(srv,cur):srv;
   for(const k of Object.keys(cur))if(!(k in both))L.removeItem(k);
   for(const[k,v]of Object.entries(both))if(L.getItem(k)!==v)L.setItem(k,v);
   L.ax_ver=d.v;L.ax_sync=snapOf(srv);
@@ -736,6 +740,8 @@ html #buy,html #sell,html #hist{max-width:none}
 #wallet:has(#wMovP[hidden])>.panel:nth-child(3)>h2{grid-column:1/-1}#wallet:has(#wMovP[hidden]) #wAdd{width:auto;padding-left:28px;padding-right:28px}}</style><style>.hgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:10px 0}.hgrid div{border:1px solid #2b3139;border-radius:8px;padding:5px 2px;text-align:center;font-size:11px}.hgrid b{display:block;font-size:11px}.hgrid small{font-size:11px;color:#eaecef}
 #teamP .bk details summary,#cliP summary{cursor:pointer}#teamP .bk .row button{min-height:36px;padding:6px 10px;font-size:13px}#tHist .li button,#cliList .li button{min-height:34px;padding:4px 10px;font-size:13px}
 #teamP label[hidden],#tMovD[hidden]{display:none}@media(min-width:900px){#teamP{grid-column:1/-1}#tList{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}#tList .bk{margin:0}}
+#teamP .bin{margin-top:10px;padding:10px;border:1px solid #2b3139;border-radius:12px;background:#0b0e11aa;font-size:13px}#teamP .bin button{min-height:36px;padding:6px 10px;font-size:13px}#teamP .binF[hidden]{display:none}#teamP .binF input{width:100%}
+#tBank .out .li{padding:6px 0}#tBank small{line-height:1.5}#tDateL[hidden]{display:none}
 </style><script>
 // ===== v32: equipo (empleados con comisión), clientes y cierre del día.
 (()=>{
@@ -751,22 +757,22 @@ function stats(b,pct){
   const left=sum(lots,l=>Math.max(0,l.qty-(used[l.id]||0))),inv=sum(lots,l=>Math.max(0,l.qty-(used[l.id]||0))*u(l)),com=s=>Math.max(0,pr(s))*pct/100;
   const ids=new Set((b.banks||[]).map(k=>k.id)),bank=sum((b.moves||[]).filter(m=>ids.has(m.bank)),m=>m.v)+sum(lots.filter(l=>ids.has(l.bank)),l=>-(l.qty*l.price+l.fee))+sum(re.filter(s=>ids.has(s.bank)),s=>s.amt-s.fee);
   const ops=[...lots.map(l=>({...l,buy:1,amt:(l.qty+(l.fq||0))*l.price})),...sales].sort((x,y)=>Date.parse(y.t)-Date.parse(x.t));
-  return{left,inv,bank,hasBanks:ids.size>0,profit:sum(re,pr),today:sum(td,pr),nToday:td.length,n:re.length,earned:sum(re,com),earnedToday:sum(td,com),ops,pr};
+  return{left,inv,bank,hasBanks:ids.size>0,cobrado:sum(re,s=>s.amt-s.fee),cobradoToday:sum(td,s=>s.amt-s.fee),profit:sum(re,pr),today:sum(td,pr),nToday:td.length,n:re.length,earned:sum(re,com),earnedToday:sum(td,com),ops,pr};
 }
 const book=data=>{try{return JSON.parse((data||{})['ax2_'+P]||'null')||{lots:[],sales:[]}}catch{return{lots:[],sales:[]}}};
 
 // ---------- paneles
-$('more').insertAdjacentHTML('afterbegin',`<div class="panel" id="teamP" hidden><h2>Mi equipo</h2><div id="tSum"></div><div id="tList"></div>
+$('more').insertAdjacentHTML('afterbegin',`<div class="panel" id="teamP" hidden><h2>Mi equipo</h2><div id="tSum"></div><div id="tList"></div><div id="tBank"></div>
 <details class="when" id="tMovD"><summary>➕ Recargar, entregar pesos o pagar comisión</summary>
 <label>Empleado<select id="tEmp"></select></label>
-<label>Qué haces<select id="tKind"><option value="usdt">Recargar USDT a su Binance</option><option value="dop">Entregar pesos</option><option value="pay">Pagar su comisión</option></select></label>
+<label>Qué haces<select id="tKind"><option value="usdt">Recargar USDT a su Binance</option><option value="dop">Entregar pesos</option><option value="got">Me entregó pesos</option></select></label>
 <label><span id="tAmtT">Cantidad</span><input id="tAmt" type="text" inputmode="decimal"></label>
 <label id="tMineL" class="row"><span>Salen de mis USDT (a lo que me costaron, sin ganancia)</span><input type="checkbox" id="tMine" checked style="width:auto"></label>
 <label id="tCostL">Costo por 1 <span class="a"></span><input id="tCost" type="text" inputmode="decimal"><small id="tCostW"></small></label>
-<label>Nota<input id="tNote"></label><div class="out" id="tPrev"></div><button class="go" id="tSave">Guardar</button></details>
-<details class="when"><summary>👤 Añadir empleado</summary><label>Nombre<input id="tName" placeholder="Ej. Juan"></label><label>Usuario para entrar<input id="tUser" autocomplete="off" autocapitalize="none" placeholder="Ej. juan"></label><label>Contraseña (8 o más)<input id="tPass" type="text" autocomplete="off"></label><label>Su comisión (% de la ganancia de cada venta)<input id="tPct" type="text" inputmode="decimal" value="30"></label><button class="go" id="tAdd">Crear cuenta del empleado</button><small>Dale ese usuario y contraseña: entra en esta misma app desde su celular y anota sus compras y ventas. Tú ves todo aquí.</small></details>
-<h2 style="margin-top:16px">Movimientos con el equipo</h2><div id="tHist"></div></div>
-<div class="panel" id="myP" hidden><h2>Mi trabajo</h2><div id="myData"></div></div>
+<label id="tDateL">Fecha y hora del envío<input id="tDate" type="datetime-local"><small>Vacío = ahora. Pon la hora real si le enviaste antes: sus ventas salen de esta recarga.</small></label><label>Nota<input id="tNote"></label><div class="out" id="tPrev"></div><button class="go" id="tSave">Guardar</button></details>
+<details class="when"><summary>👤 Añadir empleado</summary><label>Nombre<input id="tName" placeholder="Ej. Juan"></label><label>Usuario para entrar<input id="tUser" autocomplete="off" autocapitalize="none" placeholder="Ej. juan"></label><label>Contraseña (8 o más)<input id="tPass" type="text" autocomplete="off"></label><label>Su comisión (% de la ganancia de cada lote, no del lote)<input id="tPct" type="text" inputmode="decimal" value="20"></label><button class="go" id="tAdd">Crear cuenta del empleado</button><small>Dale ese usuario y contraseña: entra en esta misma app desde su celular y anota sus compras y ventas. Tú ves todo aquí.</small></details>
+<h2 style="margin-top:16px">Movimientos con el equipo</h2><div id="tHist"></div><div id="tAud"></div></div>
+<div class="panel" id="myP" hidden><h2>Mi trabajo</h2><div id="myData"></div><div id="myAud"></div></div>
 <div class="panel" id="cliP"><h2>Clientes</h2><small>Escribe el apodo de Binance en cada compra o venta. Si bloqueas a alguien, la app te avisa antes de guardar otra operación con esa persona.</small><div id="cliList"></div>
 <details class="when"><summary>➕ Añadir, anotar o bloquear un cliente</summary><label>Apodo en Binance<input id="cName" list="whoList" autocomplete="off"></label><label>Nota<input id="cNote" placeholder="Ej. pagó desde una cuenta a nombre de otra persona"></label><label class="row"><span>Bloqueado</span><input type="checkbox" id="cBlock" style="width:auto"></label><button class="go" id="cSave">Guardar cliente</button></details></div>`);
 
@@ -804,13 +810,38 @@ function applyFunds(){
 }
 function mine(){
   const me=T.me,on=!!me?.boss;$('myP').hidden=!on;if(!on)return;
-  const s=stats(B,me.pct),paid=sum(me.pays,x=>x.v),owe=s.earned-paid;
-  $('myData').innerHTML=li('Tu comisión',fmt(me.pct,0)+'% de la ganancia de cada venta')+li('Ganada hoy',money(s.earnedToday),'up')+li('Ganada en total',money(s.earned))+li('Ya te pagaron',money(paid))+li('Por cobrar',money(owe),owe>0?'up':'')
+  const s=stats(B,me.pct),got=sum(me.pays.filter(x=>x.k==='got'),x=>x.v),owe=s.cobrado-s.earned-got;
+  $('myData').innerHTML=li('Tu comisión',fmt(me.pct,0)+'% de la ganancia de cada venta')+li('Ganada hoy',money(s.earnedToday),'up')+li('Ganada en total',money(s.earned))+li('Pesos que cobraste en tus cuentas',money(s.cobrado))+li('Debes entregar (cobrado − tu comisión)',money(s.cobrado-s.earned))+li('Ya entregaste',money(got))+li('Pendiente por entregar',money(owe),owe>0?'dn':'up')
     +'<h2 style="margin-top:14px">Recargas recibidas</h2>'+(me.funds.slice(-10).reverse().map(f=>li(when(f.t)+(f.note?'<br><small>'+esc(f.note)+'</small>':''),f.kind==='usdt'?qf(f.qty)+' a '+fmt(f.cost):money(f.v))).join('')||'<small>Todavía no hay recargas.</small>')
-    +'<h2 style="margin-top:14px">Pagos de comisión</h2>'+(me.pays.slice(-10).reverse().map(p=>li(when(p.t)+(p.note?'<br><small>'+esc(p.note)+'</small>':''),money(p.v))).join('')||'<small>Todavía no hay pagos.</small>');
+    +'<h2 style="margin-top:14px">Entregas de pesos</h2>'+(me.pays.filter(x=>x.k==='got').slice(-10).reverse().map(p=>li(when(p.t)+(p.note?'<br><small>'+esc(p.note)+'</small>':''),money(p.v))).join('')||'<small>Todavía no hay entregas.</small>');
 }
 
 // ---------- dueño: su equipo
+// Cuadre de un empleado: USDT que le enviaste, lo que vendió según Binance, lo que le queda y lo que debió entrar a los bancos.
+function cuadre(e,b,s,funds){
+  const re=(b.sales||[]).filter(x=>!x.tr),sent=sum(funds.filter(f=>f.kind==='usdt'),f=>f.qty),pesos=sum(funds.filter(f=>f.kind==='dop'),f=>f.v);
+  const binSold=sum(re.filter(x=>x.ord),x=>x.qty+(x.feeQ||0)),hand=re.filter(x=>!x.ord),handSold=sum(hand,x=>x.qty+(x.feeQ||0)),buys=(b.lots||[]).filter(l=>!l.fund);
+  const pend=b.imp?.pend||[],fixes=sum((b.moves||[]).filter(m=>String(m.text||'').startsWith('Corrección de saldo')),m=>m.v),bal=BIN.bal?.[e.user],flag=(t,v)=>li(`<span class="dn">⚠ ${t}</span>`,v,'dn');
+  let h=li(A+' que le enviaste',qf(sent))+li('Vendidos según Binance',qf(binSold))+(handSold?flag('Vendidos anotados a mano',qf(handSold)):'')+li('Le quedan (según la app)',qf(s.left));
+  if(bal&&bal.total!==undefined){const d=bal.total-s.left;h+=li('En su Binance ahora',qf(bal.total))+(Math.abs(d)>.5?flag('Diferencia con su Binance',(d>0?'+':'')+qf(d)):li('Diferencia con su Binance','✅ cuadra','up'))}
+  else if(bal?.error)h+=li('En su Binance ahora',`<small style="display:inline">${esc(bal.error)}</small>`);
+  h+=li('Pesos que entraron a sus cuentas (según Binance)',money(sum(re,x=>x.amt)))+(pesos?li('Pesos que le entregaste',money(pesos)):'');
+  if(buys.length)h+=flag(`Compras en su cuenta (${buys.length})`,qf(sum(buys,l=>l.qty)));
+  if(pend.length)h+=flag(`Ventas en Binance sin recarga anotada (${pend.length})`,qf(sum(pend,o=>o.qty)));
+  if(Math.abs(fixes)>=1)h+=flag('Correcciones de saldo del banco',money(fixes));
+  return h+`<small>${buys.length||pend.length||handSold||Math.abs(fixes)>=1?'Lo marcado con ⚠ es para que lo revises con '+esc(e.name||e.user)+'.':'Todo lo de este empleado cuadra con lo que le enviaste.'}</small>`;
+}
+// Cuadre por empleado, día y banco: lo que entró a SUS cuentas según las órdenes, su comisión y lo que te debe entregar.
+function bankCuadre(emps,t){
+  let html='';
+  for(const e of emps){const b=book(e.data?.data),pct=e.pct,lm=new Map((b.lots||[]).map(l=>[l.id,l])),u=l=>l.price+l.fee/l.qty,names=Object.fromEntries((b.banks||[]).map(k=>[k.id,k.name]));
+    const pr=x=>x.amt-x.fee-(x.alloc||[]).reduce((s,[i,q])=>{const l=lm.get(i);return s+(l?q*u(l):0)},0),rows=(b.sales||[]).filter(x=>!x.tr&&Date.now()-Date.parse(x.t)<=7*864e5).map(x=>({bank:names[x.bank]||'Sin banco',d:new Date(x.t).toDateString(),t:x.t,amt:x.amt-x.fee,com:Math.max(0,pr(x))*pct/100,cli:x.who||'sin apodo'}));
+    if(!rows.length)continue;const days=[...new Set(rows.sort((a,b)=>Date.parse(b.t)-Date.parse(a.t)).map(r=>r.d))];
+    html+=`<div class="out"><b>👤 ${esc(e.name||e.user)}</b>`+days.map(d=>{const r=rows.filter(x=>x.d===d),banks=[...new Set(r.map(x=>x.bank))];
+      return`<div class="li"><b>${new Date(d).toLocaleDateString('es-DO',{weekday:'long',day:'numeric',month:'long'})}</b>`+banks.map(k=>{const rb=r.filter(x=>x.bank===k),inn=sum(rb,x=>x.amt),com=sum(rb,x=>x.com);
+        return`<div class="row" style="margin-top:4px"><span>🏦 ${esc(k)}</span><span>${money(inn)} − ${money(com)} = <b class="up">${money(inn-com)}</b></span></div><small>De: ${[...new Set(rb.map(x=>x.cli))].map(esc).join(', ')}</small>`}).join('')+'</div>'}).join('')+'</div>'}
+  return html?'<h2 style="margin-top:16px">Lo que entró a las cuentas de tus empleados</h2><small>Por día y banco: lo que cobraron − su comisión = lo que te deben entregar. Últimos 7 días.</small>'+html+'<small>Calculado con sus órdenes cerradas en Binance (una venta se cierra cuando el pago ya entró a su banco). La app no lee los bancos reales.</small>':'';
+}
 function teamView(){
   const t=T.team,on=!!T.me&&!T.me.boss;$('teamP').hidden=!on;if(!on)return;
   const emps=t?.emps||[];
@@ -818,25 +849,30 @@ function teamView(){
   $('tMovD').hidden=!emps.length;
   if(!t){$('tList').innerHTML='<small>Cargando tu equipo…</small>';return}
   const mineT=sum(since(1),profit);let tt=0,tc=0;
-  const cards=emps.map(e=>{const b=book(e.data?.data),s=stats(b,e.pct),pays=t.pays.filter(x=>x.u===e.user),funds=t.funds.filter(x=>x.u===e.user),paid=sum(pays,x=>x.v),given=sum(funds,x=>x.v),owe=s.earned-paid,has=s.inv+s.bank,should=given+s.profit,diff=has-should;
+  const cards=emps.map(e=>{const b=book(e.data?.data),s=stats(b,e.pct),pays=t.pays.filter(x=>x.u===e.user),funds=t.funds.filter(x=>x.u===e.user),got=sum(pays.filter(x=>x.k==='got'),x=>x.v),owe=s.cobrado-s.earned-got;
     tt+=s.today;tc+=s.earnedToday;
     return`<div class="bk"><div class="row"><b>👤 ${esc(e.name||e.user)}${e.off?' (desactivado)':''}</b><small>${esc(e.user)} · ${fmt(e.pct,0)}%</small></div>`
       +li('Ganancia hoy',money(s.today)+` <small style="display:inline">(${s.nToday} venta${s.nToday===1?'':'s'})</small>`,s.today<0?'dn':'up')+li('Ganancia total',money(s.profit))
-      +li(`Comisión ganada (${fmt(e.pct,0)}%)`,money(s.earned))+li('Ya pagada',money(paid))+li('Por pagarle',money(owe),owe>0?'dn':'')
+      +li('Cobró en sus cuentas',money(s.cobrado))+li(`Su comisión (${fmt(e.pct,0)}%), se la queda`,money(s.earned))+li('Debe entregarte',money(s.cobrado-s.earned))+li('Ya te entregó',money(got))+li('Pendiente por entregarte',money(owe),owe>0.5?'dn':'up')
       +li(A+' disponibles',qf(s.left)+` <small style="display:inline">(costo ${money(s.inv)})</small>`)+li('En sus bancos',s.hasBanks?money(s.bank):'<small style="display:inline">no anotó bancos</small>')
-      +`<details><summary>Cuadre y últimas operaciones</summary>`+li('Le entregaste',money(given))+li('Debería tener (entregado + ganancia)',money(should))+li(`Tiene (${A} a costo + bancos)`,money(has))+(s.hasBanks?li('Diferencia',money(diff),Math.abs(diff)<1?'up':'dn')+`<small>Diferencia en 0 = todo cuadra. Si no, falta anotar algo, o sus bancos tienen dinero que no es del negocio.</small>`:`<small>Para cuadrar, ${esc(e.name||e.user)} tiene que anotar en Carteras los bancos del negocio con su saldo.</small>`)
-      +s.ops.slice(0,8).map(x=>li(`${x.buy?(x.fund?'Recarga':'Compra'):'Venta'} ${when(x.t)}${x.who?' · 👤 '+esc(x.who):''}`,`${qf(x.qty)} a ${fmt(x.price)}${x.buy?'':' · '+money(s.pr(x))}`,x.buy?'up':'dn')).join('')
+      +`<details><summary>Cuadre y últimas operaciones</summary>`+cuadre(e,b,s,funds)
+      +s.ops.slice(0,8).map(x=>{const g=x.buy||x.tr?0:s.pr(x),c=Math.max(0,g)*e.pct/100;return`<div class="li"><div class="row"><span><b class="${x.buy?'up':'dn'}">${x.buy?(x.fund?'Recarga':'Compra'):'Venta'}</b> ${when(x.t)}${x.who?' · 👤 '+esc(x.who):''}</span><b>${qf(x.qty)} · ${money(x.amt)}</b></div><small>a ${fmt(x.price)}${x.ord?' · Binance '+esc(String(x.ord).slice(-6)):''}</small>${x.buy||x.tr?'':`<small><b class="up">Comisión de ${esc(e.name||e.user)} (${fmt(e.pct,0)}%): ${money(c)}</b> · Tu ganancia: <b>${money(g-c)}</b></small>`}</div>`}).join('')
+      +`<div class="bin">${e.bin?(e.bin.broken?'<span class="dn">🔑 La clave guardada no se puede leer: vuelve a ponerla.</span>':`🔑 Binance conectado (solo lectura)${e.bin.warn?.length?` <span class="dn">⚠ también puede ${esc(e.bin.warn.join(', '))}</span>`:''}${b.imp?.at?'<br><small>Órdenes traídas: '+when(b.imp.at)+'</small>':''}`):'🔑 Sin clave de Binance: sus órdenes no se traen solas.'}
+        ${binRes(BIN.emp[e.user]?.res)}
+        <div class="row" style="margin-top:6px">${e.bin&&!e.bin.broken?`<button type="button" data-bi="${esc(e.user)}">⬇ Traer sus órdenes</button><button type="button" data-bd="${esc(e.user)}">Quitar clave</button>`:''}<button type="button" data-bk="${esc(e.user)}">${e.bin?'Cambiar clave':'Poner su clave'}</button></div>
+        <div class="binF" data-bf="${esc(e.user)}" hidden><label>API Key (solo lectura) de ${esc(e.name||e.user)}<input class="bfK" autocomplete="off" autocapitalize="none" spellcheck="false"></label><label>Secret Key<input class="bfS" type="password" autocomplete="off"></label><button type="button" class="go" data-bs="${esc(e.user)}">Guardar clave</button><small>La crea ${esc(e.name||e.user)} en su propia cuenta de Binance, solo con lectura. Se guarda cifrada en el servidor; nadie la vuelve a ver.</small></div></div>`
       +`<div class="row" style="margin-top:8px"><button type="button" data-tp="${esc(e.user)}">Cambiar %</button><button type="button" data-tk="${esc(e.user)}">Nueva contraseña</button><button type="button" data-to="${esc(e.user)}" data-off="${e.off?0:1}">${e.off?'Activar':'Desactivar'}</button></div></details></div>`}).join('');
   $('tSum').innerHTML=emps.length?`<div class="out">Hoy: tú ${money(mineT)} + equipo ${money(tt)} − comisiones ${money(tc)} = <b class="${mineT+tt-tc<0?'dn':'up'}">${money(mineT+tt-tc)}</b> para el negocio</div>`:'';
+  $('tBank').innerHTML=emps.length?bankCuadre(emps,t):'';
   $('tList').innerHTML=cards||'<small>Añade a tus empleados abajo. Cada uno entra con su usuario y tú ves aquí su ganancia, su comisión y su cuadre.</small>';
-  const names=Object.fromEntries(emps.map(e=>[e.user,e.name||e.user])),hist=[...t.funds.map(x=>({...x,f:1})),...t.pays].sort((a,b)=>Date.parse(b.t)-Date.parse(a.t)).slice(0,15);
-  $('tHist').innerHTML=hist.map(x=>`<div class="li row"><span>${x.f?(x.kind==='usdt'?'Recarga '+qf(x.qty)+' a '+fmt(x.cost):'Pesos '+money(x.v)):'Pago de comisión '+money(x.v)} → <b>${esc(names[x.u]||x.u)}</b><small>${when(x.t)}${x.note?' · '+esc(x.note):''}</small></span><button type="button" data-tu="${esc(x.id)}">Anular</button></div>`).join('')||'<small>Todavía no hay movimientos.</small>';
+  const names=Object.fromEntries(emps.map(e=>[e.user,e.name||e.user])),hist=[...t.funds.map(x=>({...x,f:1})),...t.pays.filter(x=>x.k==='got')].sort((a,b)=>Date.parse(b.t)-Date.parse(a.t)).slice(0,15);
+  $('tHist').innerHTML=hist.map(x=>`<div class="li row"><span>${x.f?(x.kind==='usdt'?'Recarga '+qf(x.qty)+' a '+fmt(x.cost):'Pesos '+money(x.v)):'Te entregó '+money(x.v)} ← <b>${esc(names[x.u]||x.u)}</b><small>${when(x.t)}${x.note?' · '+esc(x.note):''} · ${x.ack?(x.ack.ok?'<span class="up">✅ confirmó</span>':'<span class="dn">✋ reclamó: '+esc(x.ack.note||'')+'</span>'):'sin confirmar'}</small></span><button type="button" data-tu="${esc(x.id)}">Anular</button></div>`).join('')||'<small>Todavía no hay movimientos.</small>';
   tForm();
 }
 function tForm(){const k=$("tKind").value,usd=k==="usdt",fromMe=usd&&$("tMine").checked,q=n($('tAmt').value),left=sum(open(),l=>rem(l));
-  $('tAmtT').textContent=usd?'Cantidad de '+A:'Monto en '+F;$('tMineL').hidden=!usd;$("tCostL").hidden=!usd||fromMe;
+  $('tAmtT').textContent=usd?'Cantidad de '+A:'Monto en '+F;$('tDateL').hidden=!usd;$('tMineL').hidden=!usd;$("tCostL").hidden=!usd||fromMe;
   if(!$('tCost').value)$('tCost').placeholder=n($('mBuy').value)?fmt(n($('mBuy').value)):'';
-  $("tPrev").innerHTML=usd?(fromMe?(q>left+dust()?'<span class="dn">No tienes tantos '+A+': te quedan '+qf(left)+'.</span>':q?'Sale de tus lotes más viejos, a lo que te costaron. Tu ganancia no cambia.':'Disponible: '+qf(left)):q&&n($('tCost').value)?'Le cuesta '+money(q*n($('tCost').value)):'Escribe a cuánto te costaron.'):k==='pay'?'Anota aquí lo que le pagaste. Si salió de uno de tus bancos, anótalo también en Carteras.':'Le aparece en su app como dinero del negocio.';
+  $("tPrev").innerHTML=usd?(fromMe?(q>left+dust()?'<span class="dn">No tienes tantos '+A+': te quedan '+qf(left)+'.</span>':q?'Sale de tus lotes más viejos, a lo que te costaron. Tu ganancia no cambia.':'Disponible: '+qf(left)):q&&n($('tCost').value)?'Le cuesta '+money(q*n($('tCost').value)):'Escribe a cuánto te costaron.'):k==='got'?'Anota los pesos que te entregó de lo que cobró (sus ventas menos su comisión).':'Le aparece en su app como dinero del negocio.';
 }
 for(const i of['tKind','tAmt','tMine','tCost'])$(i).addEventListener('input',tForm);
 async function teamPost(o){try{await api('team','POST',o);await loadTeam();return true}catch(e){alert(e.message);return false}}
@@ -845,28 +881,38 @@ $('tAdd').onclick=async()=>{const o={op:'add',name:$('tName').value.trim(),user:
 $('tSave').onclick=async()=>{
   const user=$('tEmp').value,k=$('tKind').value,q=n($('tAmt').value),note=$('tNote').value.trim(),name=$('tEmp').selectedOptions[0]?.textContent||user;if(!user)return;
   if(!(q>0))return alert('Escribe el monto.');
-  if(k==='pay'){if(await teamPost({op:'pay',user,v:q,note}))$('tAmt').value=$('tNote').value='';return}
+  if(k==='got'){if(await teamPost({op:'pay',k:'got',user,v:q,note}))$('tAmt').value=$('tNote').value='';return}
   if(k==='dop'){if(await teamPost({op:'fund',kind:'dop',user,v:q,note,pair:P}))$('tAmt').value=$('tNote').value='';return}
   const id=newId();let cost=n($('tCost').value),alloc=[];
   if($('tMine').checked){let need=q,c=0;for(const l of open()){if(need<=1e-9)break;const r=rem(l);let x=Math.min(need,r);if(r-x<dust())x=r;need-=x;alloc.push([l.id,x]);c+=x*unit(l)}
     if(need>=dust())return alert('No tienes tantos '+A+'.');cost=c/q}
   if(!(cost>0))return alert('Escribe a cuánto te costó cada '+A+'.');
   if(!confirm(`¿Recargar ${qf(q)} a ${name} a ${fmt(cost,4)} cada uno (${money(q*cost)})?`))return;
-  if(!await teamPost({op:'fund',kind:'usdt',user,qty:q,cost:+cost.toFixed(6),note,pair:P,id}))return;
-  if(alloc.length){const c=alloc.reduce((t,[i,x])=>t+x*unit(lotOf(i)),0);B.sales.push({id:'V'+id,t:new Date().toISOString(),price:cost,amt:c,qty:q,fee:0,feeQ:0,alloc,note:'Recarga a '+name+(note?': '+note:''),tr:user,fid:id,u:Date.now()});save()}
-  $('tAmt').value=$('tNote').value=$('tCost').value='';tForm();
+  const tv=$('tDate').value?new Date($('tDate').value).toISOString():new Date().toISOString();
+  if(!await teamPost({op:'fund',kind:'usdt',user,qty:q,cost:+cost.toFixed(6),note,pair:P,id,t:tv}))return;
+  if(alloc.length){const c=alloc.reduce((t,[i,x])=>t+x*unit(lotOf(i)),0);B.sales.push({id:'V'+id,t:tv,price:cost,amt:c,qty:q,fee:0,feeQ:0,alloc,note:'Recarga a '+name+(note?': '+note:''),tr:user,fid:id,u:Date.now()});save()}
+  $('tAmt').value=$('tNote').value=$('tCost').value=$('tDate').value='';tForm();
 };
-$('tList').onclick=async e=>{const d=e.target.dataset;
-  if(d.tp){const v=prompt('Nuevo % de comisión para '+d.tp,'30');if(v!==null)teamPost({op:'pct',user:d.tp,pct:n(v)})}
+$('tList').onclick=async e=>{const d=e.target.dataset,emp=u=>T.team?.emps?.find(x=>x.user===u);
+  if(d.bk){const f=[...$('tList').querySelectorAll('.binF')].find(x=>x.dataset.bf===d.bk);f.hidden=!f.hidden;f.closest('details').open=true}
+  if(d.bs){const f=e.target.closest('.binF'),k=f.querySelector('.bfK').value.trim(),sc=f.querySelector('.bfS').value.trim();if(!k||!sc)return alert('Pega la API Key y la Secret Key.');
+    e.target.disabled=true;e.target.textContent='Revisando la clave…';
+    try{const r=await api('team','POST',{op:'bkey',user:d.bs,key:k,secret:sc});alert(r.warn?.length?'Clave guardada. Ojo: también puede '+r.warn.join(', ')+'. Lo ideal es una de solo lectura.':'Clave guardada. Es de solo lectura.');await loadTeam();const x=emp(d.bs);if(x)importEmp(x)}
+    catch(err){alert(err.message);e.target.disabled=false;e.target.textContent='Guardar clave'}}
+  if(d.bd&&confirm('¿Quitar la clave de Binance de '+d.bd+'? Sus órdenes ya traídas se quedan.')){await teamPost({op:'bkeydel',user:d.bd})}
+  if(d.bi){const x=emp(d.bi);if(x){e.target.disabled=true;e.target.textContent='Trayendo…';await importEmp(x)}}
+  if(d.tp){const v=prompt("Nuevo % de comisión para "+d.tp+" (de la ganancia de cada lote)",String(emp(d.tp)?.pct??20));if(v!==null)teamPost({op:'pct',user:d.tp,pct:n(v)})}
   if(d.tk){const v=prompt('Nueva contraseña para '+d.tk+' (8 o más)');if(v)teamPost({op:'pass',user:d.tk,pass:v}).then(ok=>ok&&alert('Contraseña cambiada.'))}
   if(d.to&&confirm(d.off==='1'?'¿Desactivar a '+d.to+'? No podrá entrar hasta que lo actives.':'¿Activar a '+d.to+'?'))teamPost({op:'off',user:d.to,off:d.off==='1'})};
-$('tHist').onclick=async e=>{const id=e.target.dataset.tu;if(!id||!confirm('¿Anular este movimiento? Si era una recarga de tus USDT, vuelven a tus lotes.'))return;
-  if(await teamPost({op:'undo',id})){const s=B.sales.find(x=>x.fid===id);if(s){B.sales.splice(B.sales.indexOf(s),1);(B.del??={})[s.id]=Date.now();save()}}};
+$('tHist').onclick=async e=>{const id=e.target.dataset.tu;if(!id)return;const why=prompt('¿Por qué lo anulas? Queda anotado en la auditoría y el empleado lo ve. Si era una recarga de tus USDT, vuelven a tus lotes.');if(why===null)return;
+  if(await teamPost({op:'undo',id,note:why})){const s=B.sales.find(x=>x.fid===id);if(s){B.sales.splice(B.sales.indexOf(s),1);(B.del??={})[s.id]=Date.now();save()}}};
 
-async function loadTeam(){if(!T.me||T.me.boss)return;try{T.team=await api('team')}catch{}teamView();cards()}
+async function loadTeam(){if(!T.me||T.me.boss)return;try{T.team=await api('team')}catch{}teamView();cards();loadAudit();
+  for(const e of T.team?.emps||[])if(e.bin&&!e.bin.broken&&Date.now()-(BIN.bal?.[e.user]?.ask||0)>12e4){(BIN.bal??={})[e.user]={ask:Date.now()};api('binance?bal=1&user='+encodeURIComponent(e.user)).then(r=>{BIN.bal[e.user]={...r,ask:Date.now()};teamView()}).catch(()=>{})}
+  if(localStorage.ax_binauto!=='0')for(const e of T.team?.emps||[]){if(!e.bin||e.bin.broken||e.off)continue;let at=0;try{at=JSON.parse(e.data?.data?.['ax2_'+P]||'{}').imp?.at||0}catch{}if(Date.now()-at>5*6e4)importEmp(e,true)}}
 window.axMe=async()=>{try{T.me=await api('me')}catch{return}
   const w=document.getElementById('who');if(w&&T.me.boss)w.textContent=(T.me.name||T.me.user)+' · equipo de '+T.me.boss.replace(/^g:.*/,'tu jefe');
-  applyFunds();mine();teamView();if(!T.me.boss&&(T.me.emps||!$('teamP').hidden))loadTeam();cards();binStatus()};
+  applyFunds();mine();teamView();loadAudit();if(!T.me.boss&&(T.me.emps||!$('teamP').hidden))loadTeam();cards();if(T.me.boss)render();binStatus()};
 setInterval(()=>{if(document.hidden||!T.me)return;if(T.me.boss)window.axMe();else if($('more').classList.contains('on'))loadTeam()},60000);
 document.querySelector('[data-t=more]').addEventListener('click',()=>{if(T.me&&!T.me.boss)loadTeam()});
 
@@ -874,7 +920,7 @@ document.querySelector('[data-t=more]').addEventListener('click',()=>{if(T.me&&!
 function cards(){
   const box=$('cards');if(!box)return;box.querySelectorAll('.v32').forEach(x=>x.remove());
   const add=(k,v)=>box.insertAdjacentHTML('beforeend',`<div class="metric v32"><label>${k}</label><strong>${v}</strong></div>`);
-  if(T.me?.boss){const s=stats(B,T.me.pct);add('Mi comisión por cobrar',money(s.earned-sum(T.me.pays,x=>x.v))+`<small>Hoy ${money(s.earnedToday)}</small>`)}
+  if(T.me?.boss){const s=stats(B,T.me.pct);add('Mi comisión hoy',money(s.earnedToday)+`<small>Total ${money(s.earned)}</small>`);add('Pendiente por entregar',money(s.cobrado-s.earned-sum(T.me.pays.filter(x=>x.k==='got'),x=>x.v)))}
   else if(T.team?.emps?.length){let g=sum(since(1),profit);for(const e of T.team.emps){const s=stats(book(e.data?.data),e.pct);g+=s.today-s.earnedToday}add('Negocio hoy (con equipo)',money(g)+'<small>Después de comisiones</small>')}
 }
 
@@ -882,74 +928,224 @@ function cards(){
 $('close').onclick=()=>{
   const d0=today0(),sales=since(1),g=sum(sales,profit),c=sum(sales,cost),buys=B.lots.filter(l=>new Date(l.t)>=d0&&!l.fund),left=sum(B.lots,l=>rem(l)),inv=sum(B.lots,l=>rem(l)*unit(l)),banks=wData().banks;
   const L=[`📊 Cierre del ${new Date().toLocaleDateString('es-DO',{weekday:'long',day:'numeric',month:'long'})} · ${P}`,
-    `Ventas: ${sales.length} · ${money(sum(sales,x=>x.amt))}`,`Ganancia neta: ${money(g)} (${fmt(c?g/c*100:0)}%)`,`Compras: ${buys.length} · ${money(sum(buys,l=>l.qty*l.price+l.fee))}`,
+    `Ventas: ${sales.length} · ${money(sum(sales,x=>x.amt))}`,T.me?.boss?'':`Ganancia neta: ${money(g)} (${fmt(c?g/c*100:0)}%)`,`Compras: ${buys.length} · ${money(sum(buys,l=>l.qty*l.price+l.fee))}`,
     `${A} disponibles: ${qf(left)} (costo ${money(inv)})`];
   if(banks.length)L.push(`En bancos: ${money(sum(banks,k=>wBal(k.id,wLedger())))}`);
-  if(T.me?.boss){const s=stats(B,T.me.pct);L.push(`Mi comisión de hoy (${fmt(T.me.pct,0)}%): ${money(s.earnedToday)}`,`Comisión por cobrar: ${money(s.earned-sum(T.me.pays,x=>x.v))}`)}
+  if(T.me?.boss){const s=stats(B,T.me.pct);L.push(`Mi comisión de hoy (${fmt(T.me.pct,0)}%): ${money(s.earnedToday)}`,`Cobré hoy en mis cuentas: ${money(s.cobradoToday)}`,`Pendiente por entregar: ${money(s.cobrado-s.earned-sum(T.me.pays.filter(x=>x.k==='got'),x=>x.v))}`)}
   else if(T.team?.emps?.length){let tt=0,tc=0;L.push('','Equipo:');for(const e of T.team.emps){const s=stats(book(e.data?.data),e.pct);tt+=s.today;tc+=s.earnedToday;L.push(`• ${e.name||e.user}: ${s.nToday} venta${s.nToday===1?'':'s'}, ganancia ${money(s.today)}, comisión ${money(s.earnedToday)}`)}
     L.push(`Negocio hoy, después de comisiones: ${money(g+tt-tc)}`)}
-  L.push('','Analytix P2P');
+  L.push('','Analytix P2P');for(let i=L.length-1;i>=0;i--)if(L[i]===''&&i===2)L.splice(i,1);
   window.open('https://wa.me/?text='+encodeURIComponent(L.join('\n')));
 };
 
-// ---------- v33: traer tus órdenes P2P terminadas de Binance (solo lectura, solo el dueño)
+// ---------- v33: traer órdenes P2P terminadas de Binance (solo lectura): las tuyas y las de cada empleado
 $('more').insertAdjacentHTML('afterbegin',`<div class="panel" id="binP" hidden><h2>Importar de Binance</h2><div id="binTxt"></div>
 <label>Traer órdenes desde<input id="binFrom" type="date"></label>
 <label class="row"><span>Traerlas solas al abrir la app</span><input type="checkbox" id="binAuto" style="width:auto"></label>
 <button class="go" id="binGo">⬇ Traer mis órdenes ahora</button><div id="binOut"></div></div>`);
-const BIN={st:null,busy:false,res:null};
+const BIN={st:null,busy:false,res:null,emp:{}};
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const rel=(a,b)=>Math.abs(a-b)/Math.max(Math.abs(b),1e-9);
+// Mete las órdenes en un libro (el tuyo o el de un empleado) sin duplicar. Devuelve el resumen.
+function importBook(bk,orders,pair,bankList,wb){
+  const[a,f]=pair.split('/'),list=orders.filter(o=>o.asset===a&&o.fiat===f).sort((x,y)=>x.t-y.t),now=Date.now(),dv=/USD|DAI/.test(a)?.01:1e-7;
+  bk.lots??=[];bk.sales??=[];bk.del??={};const com=bk.set?.com||{b:0,t:'p'},used={};
+  for(const s of bk.sales)for(const[i,q]of s.alloc||[])used[i]=(used[i]||0)+q;
+  const remL=l=>Math.max(0,l.qty-(used[l.id]||0)),bankOf=pay=>{const p=norm(pay);if(p.length<3)return'';let k=((wb?wb.banks:bankList)||[]).find(x=>{const q=norm(x.name);return q.length>=3&&(q.includes(p)||p.includes(q))});
+    // El banco por el que pagó el cliente se crea solo si no estaba en Carteras.
+    if(!k&&wb){k={id:'K'+p.slice(0,24),name:String(pay).slice(0,40),u:now,auto:1};(wb.banks??=[]).push(k)}return k?k.id:''};
+  const has=id=>bk.lots.some(x=>x.id===id)||bk.sales.some(x=>x.id===id)||!!bk.del[id],hasOrd=n=>bk.lots.some(x=>x.ord===n)||bk.sales.some(x=>x.ord===n);
+  let nb=0,ns=0,linked=0,old=0;const pend=[];
+  for(const o of list){
+    const buy=o.side==='BUY',id=(buy?'L':'V')+o.n,iso=new Date(o.t).toISOString();
+    if(has(id)||hasOrd(o.n)){old++;continue}
+    // ¿Ya estaba anotada a mano? Misma hora (±45 min), cantidad y precio: se une, no se duplica.
+    const pool=buy?bk.lots:bk.sales,m=pool.find(x=>!x.ord&&!x.fund&&!x.tr&&Math.abs(Date.parse(x.t)-o.t)<=27e5&&rel(buy?x.qty+(x.fq||0):x.qty,o.qty)<=.015&&rel(x.price,o.price)<=.005);
+    if(m){m.ord=o.n;m.u=now;if(!m.who&&o.who)m.who=o.who;linked++;continue}
+    const bank=bankOf(o.pay),bf=bankFee(com,o.total),note='Binance '+o.n.slice(-6);
+    if(buy){if(!(o.qty-o.fee>0))continue;bk.lots.push({id,t:iso,qty:o.qty-o.fee,price:o.price,fee:bf+o.fee*o.price,fq:o.fee,bank,who:o.who,note,ord:o.n,u:now});nb++;continue}
+    // Venta: sale de las compras más viejas anteriores a la orden.
+    let need=o.qty+o.fee;const alloc=[];
+    for(const l of bk.lots.filter(l=>remL(l)>=dv&&Date.parse(l.t)<=o.t+6e4).sort((x,y)=>Date.parse(x.t)-Date.parse(y.t))){if(need<=1e-9)break;const r_=remL(l);let x=Math.min(need,r_);if(r_-x<dv)x=r_;need-=x;alloc.push([l.id,x])}
+    if(need>=dv){pend.push(o);continue}
+    for(const[i,q]of alloc)used[i]=(used[i]||0)+q;
+    bk.sales.push({id,t:iso,price:o.price,amt:o.total,qty:o.qty,fee:bf,feeQ:o.fee,alloc,bank,who:o.who,note,ord:o.n,u:now});ns++;
+  }
+  const maxT=Math.max(bk.imp?.last||0,...list.map(o=>o.t)),firstPend=pend.length?Math.min(...pend.map(o=>o.t))-1:Infinity;
+  bk.imp={...(bk.imp||{}),last:Math.min(maxT,firstPend),at:now,u:now,pend:pend.slice(0,50).map(o=>({n:o.n,t:o.t,qty:o.qty,price:o.price,who:o.who}))};
+  return{nb,ns,linked,old,pend,others:orders.length-list.length};
+}
+const sinceOf=bk=>Math.max(bk.imp?.from||Date.now()-7*864e5,(bk.imp?.last||0)-36e5);
 function binView(){
-  const st=BIN.st,on=!!st&&!T.me?.boss&&(st.mine||!st.on);$('binP').hidden=!on;if(!on)return;
+  const st=BIN.st,boss=!!T.me?.boss,on=!!st&&(st.mine||(!st.on&&!boss&&!st.emp));$('binP').hidden=!on;if(!on)return;
   if(!$('binFrom').value)$('binFrom').value=new Date(B.imp?.from||Date.now()-7*864e5).toISOString().slice(0,10);
   $('binAuto').checked=localStorage.ax_binauto!=='0';
-  if(!st.on){$('binGo').hidden=true;$('binTxt').innerHTML=`<div class="out">${st.keys?'La clave de Binance ya está en el servidor.':'Falta poner la clave de Binance en Render (BINANCE_API_KEY y BINANCE_SECRET).'}<br>Tu usuario en esta app es <b>${esc(st.you||'')}</b>. En Render pon <b>BINANCE_P2P_USER</b> = <b>${esc(st.you||'')}</b> para que solo tú veas tus órdenes.</div>`;return}
+  if(!st.mine){$('binGo').hidden=true;$('binTxt').innerHTML=`<div class="out">${st.keys?'La clave de Binance ya está en el servidor.':'Falta poner la clave de Binance en Render (BINANCE_API_KEY y BINANCE_SECRET).'}<br>Tu usuario en esta app es <b>${esc(st.you||'')}</b>. En Render pon <b>BINANCE_P2P_USER</b> = <b>${esc(st.you||'')}</b> para que solo tú veas tus órdenes.</div>`;return}
   $('binGo').hidden=false;const last=B.imp?.at;
-  $('binTxt').innerHTML=`<small>Solo lee tus órdenes terminadas; no compra, no vende ni mueve dinero. ${last?'Última vez: '+when(last):'Todavía no se ha traído nada.'}</small>`;
+  $('binTxt').innerHTML=(st.warn?.length?`<div class="out dn">⚠ Esta clave también puede ${esc(st.warn.join(', '))}. Para esto basta una de solo lectura.</div>`:'')+`<small>${boss?'Tu jefe conectó tu cuenta de Binance. ':''}Solo lee las órdenes terminadas; no compra, no vende ni mueve dinero. ${last?'Última vez: '+when(last):'Todavía no se ha traído nada.'}</small>`;
 }
-async function binStatus(){if(!T.me||T.me.boss)return;try{BIN.st=await api('binance')}catch{BIN.st=null}binView();if(BIN.st?.mine&&localStorage.ax_binauto!=='0'&&Date.now()-(B.imp?.at||0)>5*6e4)importNow(true)}
+async function binStatus(){if(!T.me)return;try{BIN.st=await api('binance')}catch{BIN.st=null}binView();if(BIN.st?.mine&&localStorage.ax_binauto!=='0'&&Date.now()-(B.imp?.at||0)>5*6e4)importNow(true)}
 async function importNow(auto){
   if(BIN.busy||!BIN.st?.mine||LOCK)return;if(edit)return auto||alert('Termina primero de editar la operación.');
   BIN.busy=true;$('binGo').disabled=true;$('binGo').textContent='Trayendo…';
   try{
-    const from=Date.parse($('binFrom').value+'T00:00:00')||Date.now()-7*864e5,since=Math.max(from,(B.imp?.last||0)-36e5);
-    const r=await api('binance?since='+since),all=r.orders||[],list=all.filter(o=>o.asset===A&&o.fiat===F).sort((a,b)=>a.t-b.t);
-    const com=B.set.com||{b:0,t:'p'},banks=wData().banks,bankOf=pay=>{const p=norm(pay);if(p.length<3)return'';const k=banks.find(x=>{const q=norm(x.name);return q.length>=3&&(q.includes(p)||p.includes(q))});return k?k.id:''};
-    const has=id=>B.lots.some(x=>x.id===id)||B.sales.some(x=>x.id===id)||!!B.del?.[id],hasOrd=n=>B.lots.some(x=>x.ord===n)||B.sales.some(x=>x.ord===n);
-    let nb=0,ns=0,linked=0,old=0;const pend=[],now=Date.now();
-    for(const o of list){
-      const buy=o.side==='BUY',id=(buy?'L':'V')+o.n,iso=new Date(o.t).toISOString();
-      if(has(id)||hasOrd(o.n)){old++;continue}
-      // ¿Ya la anotaste a mano? Misma hora (±45 min), cantidad y precio: se une, no se duplica.
-      const pool=buy?B.lots:B.sales,m=pool.find(x=>!x.ord&&!x.fund&&!x.tr&&Math.abs(Date.parse(x.t)-o.t)<=27e5&&rel(buy?x.qty+(x.fq||0):x.qty,o.qty)<=.015&&rel(x.price,o.price)<=.005);
-      if(m){m.ord=o.n;m.u=now;if(!m.who&&o.who)m.who=o.who;linked++;REV++;continue}
-      const bank=bankOf(o.pay),bf=bankFee(com,o.total),note='Binance '+o.n.slice(-6);
-      if(buy){if(!(o.qty-o.fee>0))continue;B.lots.push({id,t:iso,qty:o.qty-o.fee,price:o.price,fee:bf+o.fee*o.price,fq:o.fee,bank,who:o.who,note,ord:o.n,u:now});nb++;REV++;continue}
-      // Venta: sale de tus compras más viejas anteriores a la orden.
-      let need=o.qty+o.fee;const alloc=[];
-      for(const l of open().filter(l=>Date.parse(l.t)<=o.t+6e4)){if(need<=1e-9)break;const r_=rem(l);let x=Math.min(need,r_);if(r_-x<dust())x=r_;need-=x;alloc.push([l.id,x])}
-      if(need>=dust()){pend.push(o);continue}
-      B.sales.push({id,t:iso,price:o.price,amt:o.total,qty:o.qty,fee:bf,feeQ:o.fee,alloc,bank,who:o.who,note,ord:o.n,u:now});ns++;REV++;
-    }
-    const maxT=Math.max(B.imp?.last||0,...list.map(o=>o.t)),firstPend=pend.length?Math.min(...pend.map(o=>o.t))-1:Infinity;
-    B.imp={...(B.imp||{}),from,last:Math.min(maxT,firstPend),at:now,u:now};save();
-    BIN.res={nb,ns,linked,old,pend,others:all.length-list.length};
-    if(nb||ns){window.coins?.();if(auto)aviso('⬇ Órdenes de Binance',`Traje ${nb} compra${nb===1?'':'s'} y ${ns} venta${ns===1?'':'s'}.`)}
+    const from=Date.parse($('binFrom').value+'T00:00:00')||Date.now()-7*864e5;B.imp={...(B.imp||{}),from};
+    const r=await api('binance?since='+sinceOf(B));if(edit)throw Error('Estabas editando: vuelve a tocar "Traer".');
+    const res=importBook(B,r.orders||[],P,wData().banks,wBook()===B?B:null);REV++;save();BIN.res=res;
+    if(res.nb||res.ns){window.coins?.();if(auto)aviso('⬇ Órdenes de Binance',`Traje ${res.nb} compra${res.nb===1?'':'s'} y ${res.ns} venta${res.ns===1?'':'s'}.`)}
   }catch(e){BIN.res={err:e.message}}
-  finally{BIN.busy=false;$('binGo').disabled=false;$('binGo').textContent='⬇ Traer mis órdenes ahora';binOut();binView()}
+  finally{BIN.busy=false;$('binGo').disabled=false;$('binGo').textContent='⬇ Traer mis órdenes ahora';$('binOut').innerHTML=binRes(BIN.res);binView()}
 }
-function binOut(){const r=BIN.res;if(!r)return;
-  if(r.err)return $('binOut').innerHTML=`<div class="out dn">No se pudo traer: ${esc(r.err)}</div>`;
-  $('binOut').innerHTML=`<div class="out">${li('Compras nuevas',r.nb)}${li('Ventas nuevas',r.ns)}${li('Ya anotadas a mano (las uní)',r.linked)}${li('Ya estaban',r.old)}${r.others?li('De otras monedas',r.others):''}</div>`
-    +(r.pend.length?`<div class="out"><b class="dn">${r.pend.length} venta${r.pend.length===1?'':'s'} sin compras suficientes</b><br><small>Anota primero de dónde salieron esos ${A} (una compra o tu saldo inicial) y vuelve a tocar "Traer".</small>${r.pend.slice(0,8).map(o=>li(when(o.t)+(o.who?' · 👤 '+esc(o.who):''),qf(o.qty)+' a '+fmt(o.price),'dn')).join('')}</div>`:'');
+function binRes(r){if(!r)return'';
+  if(r.err)return`<div class="out dn">No se pudo traer: ${esc(r.err)}</div>`;
+  return`<div class="out">${li('Compras nuevas',r.nb)}${li('Ventas nuevas',r.ns)}${li('Ya anotadas a mano (las uní)',r.linked)}${li('Ya estaban',r.old)}${r.others?li('De otras monedas',r.others):''}</div>`
+    +(r.pend.length?`<div class="out"><b class="dn">${r.pend.length} venta${r.pend.length===1?'':'s'} sin compras suficientes</b><br><small>Hay que anotar primero de dónde salieron esos ${A} (una compra, una recarga o el saldo inicial) y volver a traer.</small>${r.pend.slice(0,8).map(o=>li(when(o.t)+(o.who?' · 👤 '+esc(o.who):''),qf(o.qty)+' a '+fmt(o.price),'dn')).join('')}</div>`:'');
 }
 $('binGo').onclick=()=>importNow(false);
 $('binAuto').onchange=()=>{localStorage.ax_binauto=$('binAuto').checked?'1':'0'};
 $('binFrom').onchange=()=>{B.imp={...(B.imp||{}),from:Date.parse($('binFrom').value+'T00:00:00')||undefined,u:Date.now()};save()};
 setInterval(()=>{if(!document.hidden&&BIN.st?.mine&&localStorage.ax_binauto!=='0')importNow(true)},5*6e4);
+// El dueño trae las órdenes de un empleado a la cuenta del empleado (se juntan en el servidor sin pisar nada).
+async function importEmp(e,auto){
+  if(BIN.emp[e.user]?.busy)return;BIN.emp[e.user]={busy:true};
+  try{
+    const data=e.data?.data||{},key='ax2_'+P;let bk;try{bk=JSON.parse(data[key]||'null')}catch{}bk??={v:2,lots:[],sales:[],market:{},log:[],del:{},set:{capital:0,target:2,reinvest:70,sellFee:0}};
+    // Primero sus recargas: sus ventas salen de los USDT que le enviaste, a tu costo.
+    for(const f of T.team?.funds||[])if(f.u===e.user&&f.kind==='usdt'&&f.pair===P){const id='L'+f.id;if(!bk.lots.some(l=>l.id===id)&&!bk.del?.[id])bk.lots.push({id,t:f.t,qty:f.qty,price:f.cost,fee:0,fq:0,note:'Recarga del negocio'+(f.note?': '+f.note:''),fund:f.id,u:Date.now()})}
+    const r=await api('binance?since='+sinceOf(bk)+'&user='+encodeURIComponent(e.user));if(r.error)throw Error(r.error);
+    const res=importBook(bk,r.orders||[],P,bk.banks,P==='USDT/'+F?bk:null);
+    await api('team','POST',{op:'data',user:e.user,key,value:JSON.stringify(bk)});BIN.emp[e.user]={res};
+    if(!auto||res.nb||res.ns)await loadTeam();
+  }catch(err){BIN.emp[e.user]={res:{err:err.message}};if(!auto)teamView()}
+}
 
-const R=render;render=function(){R();try{clients();cards();if(T.me?.boss)mine()}catch(e){console.error(e)}};
+// ===== v33: auditoría y contabilidad del equipo, reportes descargables (CSV para Excel y PDF para WhatsApp).
+const AUD={log:null,at:0,busy:false};
+const dayStr=t=>{const d=new Date(t);return d.toLocaleDateString('es-DO',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+d.toLocaleTimeString('es-DO',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'})};
+const r2=x=>Math.round((+x||0)*100)/100,m2=x=>'RD$ '+r2(x).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+// Libro de un empleado: cada recarga, venta y entrega en orden, con los saldos que van quedando.
+// owner=true agrega costo y ganancias del negocio; el empleado nunca las recibe.
+function ledger(b,pct,funds,pays,owner){
+  const lm=new Map((b.lots||[]).map(l=>[l.id,l])),uc=l=>l.price+(l.fee||0)/l.qty,names=Object.fromEntries((b.banks||[]).map(k=>[k.id,k.name]));
+  const ev=[];
+  for(const f of funds)ev.push(f.kind==='usdt'?{t:f.t,k:'Recarga de USDT',usdt:f.qty,price:f.cost,pesos:r2(f.qty*f.cost),note:f.note||'',id:f.id,ack:f.ack}:{t:f.t,k:'Pesos del negocio',pesos:f.v,note:f.note||'',id:f.id,ack:f.ack});
+  for(const l of b.lots||[])if(!l.fund)ev.push({t:l.t,k:'Compra en su cuenta ⚠',usdt:l.qty+(l.fq||0),price:l.price,pesos:r2((l.qty+(l.fq||0))*l.price),ord:l.ord||'',who:l.who||'',bank:names[l.bank]||'',buy:1});
+  for(const s of b.sales||[]){if(s.tr)continue;const cost=(s.alloc||[]).reduce((t,[i,q])=>{const l=lm.get(i);return t+(l?q*uc(l):0)},0),aq=(s.alloc||[]).reduce((t,[,q])=>t+q,0),net=s.amt-(s.fee||0),g=net-cost,com=Math.max(0,g)*pct/100;
+    ev.push({t:s.t,k:'Venta',ord:s.ord||'',who:s.who||'',bank:names[s.bank]||'Sin banco',usdt:-(s.qty+(s.feeQ||0)),price:s.price,pesos:s.amt,fee:s.fee||0,cost,g,com,own:g-com,deliver:net-com,nocost:aq<s.qty-1e-6,loss:g<0})}
+  for(const p of pays)if(p.k==='got')ev.push({t:p.t,k:'Entregó pesos al dueño',got:p.v,note:p.note||'',id:p.id,ack:p.ack});else ev.push({t:p.t,k:'Pago de comisión',paid:p.v,note:p.note||'',id:p.id,ack:p.ack});
+  ev.sort((a,b)=>Date.parse(a.t)-Date.parse(b.t));
+  let u=0,owe=0;for(const e of ev){if(e.k==='Recarga de USDT'||e.buy||e.k==='Venta')u+=e.usdt||0;if(e.k==='Venta')owe+=e.deliver;if(e.got)owe-=e.got;e.uBal=u;e.oweBal=owe}
+  return ev;
+}
+function sumUp(ev){const v=ev.filter(e=>e.k==='Venta');return{n:v.length,usdtIn:sum(ev.filter(e=>e.k==='Recarga de USDT'),e=>e.usdt),usdtOut:-sum(v,e=>e.usdt),pesos:sum(v,e=>e.pesos),fee:sum(v,e=>e.fee),cost:sum(v,e=>e.cost),g:sum(v,e=>e.g),com:sum(v,e=>e.com),own:sum(v,e=>e.own),deliver:sum(v,e=>e.deliver),got:sum(ev,e=>e.got||0),loss:v.filter(e=>e.loss).length,lossV:sum(v.filter(e=>e.loss),e=>e.g),nocost:v.filter(e=>e.nocost).length}}
+function inRange(ev,from,to){const a=from?Date.parse(from+'T00:00:00'):-Infinity,z=to?Date.parse(to+'T23:59:59.999'):Infinity;const before=ev.filter(e=>Date.parse(e.t)<a).at(-1);return{rows:ev.filter(e=>{const t=Date.parse(e.t);return t>=a&&t<=z}),open:before?{u:before.uBal,owe:before.oweBal}:{u:0,owe:0}}}
+// Columnas del reporte. El empleado no recibe costo ni ganancias del negocio.
+function cols(owner,csv){const c=[['Fecha',e=>dayStr(e.t)],['Tipo',e=>e.k.replace(' ⚠','')],['Orden Binance',e=>e.ord?(csv?'="'+e.ord+'"':String(e.ord).slice(-8)):''],['Cliente',e=>e.who||''],['Banco',e=>e.bank||''],['USDT',e=>e.usdt?r2(e.usdt):''],['Precio',e=>e.price||''],['Pesos',e=>e.pesos?r2(e.pesos):(e.got?r2(e.got):(e.paid?r2(e.paid):''))],['Cargo Binance/banco',e=>e.k==='Venta'?r2(e.fee):'']];
+  if(owner)c.push(['Costo',e=>e.k==='Venta'?r2(e.cost):''],['Ganancia del lote',e=>e.k==='Venta'?r2(e.g):'']);
+  c.push(['Comisión empleado',e=>e.k==='Venta'?r2(e.com):'']);if(owner)c.push(['Ganancia dueño',e=>e.k==='Venta'?r2(e.own):'']);
+  c.push(['Debe entregar',e=>e.k==='Venta'?r2(e.deliver):''],['Entregado',e=>e.got?r2(e.got):''],['Pendiente acumulado',e=>r2(e.oweBal)],['USDT que le quedan',e=>r2(e.uBal)],['Nota',e=>[e.note,e.loss?'Venta con pérdida: comisión 0':'',e.nocost?'Sin recarga anotada':'',e.ack?(e.ack.ok?'Confirmado por el empleado':'Reclamado: '+(e.ack.note||'')):''].filter(Boolean).join(' · ')]);return c}
+function csvOf(title,info,ev,owner){const c=cols(owner,true),q=v=>{const s=String(v??'');return/[",\n;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  return'\ufeff'+[[title],...info.map(x=>[x[0],x[1]]),[],c.map(x=>x[0]),...ev.map(e=>c.map(x=>x[1](e)))].map(r=>r.map(q).join(',')).join('\r\n')}
+// PDF sencillo hecho aquí mismo (sin librerías): A4 apaisado, letra Helvetica.
+function pdfOf(title,info,ev,owner){
+  const SH={'Orden Binance':'Orden','Cargo Binance/banco':'Cargo','Ganancia del lote':'Ganancia','Comisión empleado':'Comisión','Ganancia dueño':'Tu parte','Debe entregar':'A entregar','Pendiente acumulado':'Pendiente','USDT que le quedan':'USDT quedan'},TY={'Recarga de USDT':'Recarga','Entregó pesos al dueño':'Entrega al dueño','Pesos del negocio':'Pesos negocio','Compra en su cuenta':'Compra propia','Pago de comisión':'Pago comisión'};
+  const W=842,H=595,M=28,c=cols(owner).filter(x=>x[0]!=='Nota'),fs=6.6;
+  const wch=ch=>/[0-9$]/.test(ch)?556:/[.,: ]/.test(ch)?278:ch==='-'?333:/[A-Z]/.test(ch)?667:/[mwMW]/.test(ch)?833:/[ilj]/.test(ch)?222:500;
+  const tw=(s,z)=>[...String(s)].reduce((t,ch)=>t+wch(ch),0)*z/1000;
+  const clean=s=>String(s??'').replace(/[−–—]/g,'-').replace(/…/g,'...').replace(/[“”]/g,'"').replace(/[^\x20-\x7e\xa0-\xff]/g,'');
+  const esc2=s=>clean(s).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+  const fit=(s,w,z)=>{s=clean(s);while(s.length>1&&tw(s,z)>w-3)s=s.slice(0,-1);return s};
+  const base={'Fecha':58,'Tipo':62,'Orden Binance':58,'Cliente':52,'Banco':46,'Nota':0};const free=W-2*M-c.reduce((t,x)=>t+(base[x[0]]||0),0),nn=c.filter(x=>!base[x[0]]).length,wd=c.map(x=>base[x[0]]||free/nn);
+  const pages=[];let ops=[],y=H-M;const txt=(x,yy,s,z=fs,bold=0)=>ops.push(`BT /F${bold?2:1} ${z} Tf ${x.toFixed(1)} ${yy.toFixed(1)} Td (${esc2(s)}) Tj ET`);
+  const line=yy=>ops.push(`0.8 G 0.4 w ${M} ${yy.toFixed(1)} m ${W-M} ${yy.toFixed(1)} l S 0 G`);
+  const head=()=>{let x=M;ops.push('0.93 g '+M+' '+(y-3)+' '+(W-2*M)+' 11 re f 0 g');c.forEach((k,i)=>{const s=fit(SH[k[0]]||k[0],wd[i],fs);txt(base[k[0]]?x+1:x+wd[i]-tw(s,fs)-2,y,s,fs,1);x+=wd[i]});y-=12};
+  const newPage=()=>{if(ops.length)pages.push(ops);ops=[];y=H-M;txt(M,y,title,12,1);txt(W-M-tw('Página '+(pages.length+1),7),y,'Página '+(pages.length+1),7);y-=16};
+  newPage();for(const[a,b]of info){txt(M,y,a,8);txt(M+185,y,b,8,1);y-=10.5}y-=6;head();
+  ev.forEach((e,j)=>{if(y<M+10){newPage();head()}if(j%2)ops.push('0.97 g '+M+' '+(y-2.5)+' '+(W-2*M)+' 9.5 re f 0 g');let x=M;c.forEach((k,i)=>{let v=k[1](e);if(k[0]==='Tipo')v=TY[v]||v;const num=typeof v==='number',s=fit(num?v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:k[0]==='Precio'?4:2}):v,wd[i],fs);txt(num?x+wd[i]-tw(s,fs)-2:x+1,y,s);x+=wd[i]});y-=9.5});
+  line(y+6);y-=6;if(y<M+20)newPage();txt(M,y,'Hecho con Analytix P2P. Calculado con las órdenes cerradas en Binance; la app no lee los bancos.',6.5);pages.push(ops);
+  const obj=[],add=s=>{obj.push(s);return obj.length};
+  const f1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'),f2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const kids=[],pagesId=obj.length+pages.length*2+1;
+  for(const p of pages){const st=p.join('\n'),cs=add(`<< /Length ${st.length} >>\nstream\n${st}\nendstream`);kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${cs} 0 R >>`))}
+  add(`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`);const cat=add(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
+  let out='%PDF-1.4\n',off=[];obj.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`});
+  const xr=out.length;out+=`xref\n0 ${obj.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${obj.length+1} /Root ${cat} 0 R >>\nstartxref\n${xr}\n%%EOF`;
+  const bytes=new Uint8Array(out.length);for(let i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)&255;return bytes}
+async function hand(name,data,type,share){const file=new File([data],name,{type});
+  if(share&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:name});return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+// Arma el reporte de un empleado y lo entrega en el formato pedido.
+function report(who,fmt2,from,to,share){
+  const owner=!T.me?.boss;let b,pct,funds,pays,name;
+  if(owner){const e=T.team?.emps?.find(x=>x.user===who);if(!e)return alert('Elige un empleado.');b=book(e.data?.data);pct=e.pct;name=e.name||e.user;funds=T.team.funds.filter(x=>x.u===e.user&&x.pair===P||x.u===e.user&&x.kind==='dop');pays=T.team.pays.filter(x=>x.u===e.user)}
+  else{b=B;pct=T.me.pct;name=T.me.name||T.me.user;funds=T.me.funds;pays=T.me.pays}
+  const all=ledger(b,pct,funds,pays,owner),{rows,open}=inRange(all,from,to),s=sumUp(rows),end=rows.length?rows.at(-1):{uBal:open.u,oweBal:open.owe};
+  const rng=(from?new Date(from+'T12:00').toLocaleDateString('es-DO'):'el inicio')+' a '+(to?new Date(to+'T12:00').toLocaleDateString('es-DO'):'hoy');
+  const info=[['Empleado',name],['Periodo',rng],['Hecho',dayStr(Date.now())+(owner?' (copia del dueño)':' (copia del empleado)')],['Comisión',fmt(pct,0)+'% de la ganancia de cada venta; 0 si la venta tuvo pérdida'],
+    ['USDT: inicio / recibidos / vendidos / final',`${r2(open.u)} / ${r2(s.usdtIn)} / ${r2(s.usdtOut)} / ${r2(end.uBal)}`],['Ventas',`${s.n} por ${m2(s.pesos)}`],
+    ...(owner?[['Ganancia de los lotes',m2(s.g)+(s.loss?` (${s.loss} con pérdida: ${m2(s.lossV)})`:'')],['Ganancia del dueño',m2(s.own)]]:[]),
+    ['Comisión del empleado',m2(s.com)],['Pendiente al empezar',m2(open.owe)],['Debe entregar (cobrado - cargos - comisión)',m2(s.deliver)],['Entregó en el periodo',m2(s.got)],['Pendiente al terminar',m2(end.oweBal)]];
+  const fn=`reporte-${String(name).toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${from||'inicio'}-a-${to||new Date().toISOString().slice(0,10)}`;
+  if(fmt2==='csv')hand(fn+'.csv',csvOf('Reporte de '+name+' - Analytix P2P',info,rows,owner),'text/csv',share);
+  else hand(fn+'.pdf',pdfOf('Reporte de '+name+' - Analytix P2P',info,rows,owner),'application/pdf',share);
+  return{rows,s,open,end,info};
+}
+window.axReport=report;window.axLedger=ledger;
+// Revisiones automáticas: lo que debe cuadrar entre dueño, empleado y Binance.
+function checks(e,b,s,funds,pays,owner){
+  const ev=ledger(b,e.pct,funds,pays,owner),su=sumUp(ev),out=[],ok=(c,t,d)=>out.push({c,t,d});
+  const sent=sum(funds.filter(f=>f.kind==='usdt'),f=>f.qty),buys=sum((b.lots||[]).filter(l=>!l.fund),l=>l.qty+(l.fq||0)),moved=sum((b.sales||[]).filter(x=>x.tr),x=>x.qty);
+  const calc=sent+buys-su.usdtOut-moved,dU=calc-s.left;ok(Math.abs(dU)<.01,'USDT: recibidos − vendidos = le quedan',`${qf(sent)}${buys?' + compras '+qf(buys):''} − ${qf(su.usdtOut)}${moved?' − '+qf(moved):''} = ${qf(s.left)}`);
+  const bal=owner?BIN.bal?.[e.user]:BIN.myBal;if(bal&&bal.total!==undefined)ok(Math.abs(bal.total-s.left)<=.5,'Su Binance tiene lo que dice la app',`${qf(bal.total)} en Binance, ${qf(s.left)} en la app`);
+  ok(!su.nocost&&!(b.imp?.pend||[]).length,'Cada venta sale de una recarga',su.nocost||(b.imp?.pend||[]).length?`${su.nocost+(b.imp?.pend||[]).length} venta(s) sin recarga anotada: anota la recarga con su fecha real`:'Todas tienen su costo');
+  const ords=[...(b.sales||[]),...(b.lots||[])].map(x=>x.ord).filter(Boolean),dup=ords.length-new Set(ords).size;ok(!dup,'Ninguna orden de Binance contada dos veces',dup?dup+' repetida(s)':ords.length+' órdenes, todas una vez');
+  ok(!buys,'Solo vende lo que le enviaste',buys?'Hay compras en su propia cuenta: revísalas con él':'Sin compras propias');
+  const owe=su.deliver-su.got;ok(true,'Cobrado − cargos − comisión − entregado = pendiente',`${money(su.pesos)} − ${money(su.fee)} − ${money(su.com)} − ${money(su.got)} = ${money(owe)}`);
+  const un=[...funds,...pays.filter(p=>p.k==='got')],dis=un.filter(x=>x.ack&&!x.ack.ok),wait=un.filter(x=>!x.ack);
+  ok(dis.length?false:wait.length?'i':true,'Recargas y entregas reconocidas por el empleado',dis.length?dis.length+' reclamada(s): '+dis.map(x=>esc(x.ack.note||'sin nota')).join('; '):wait.length?wait.length+' sin confirmar todavía':'Todas confirmadas');
+  if(su.loss)ok('i','Ventas con pérdida',`${su.loss}: comisión 0 en esas${owner?', pérdida del negocio '+money(-su.lossV):''}`);
+  const blk=(AUD.log?.entries||[]).filter(x=>x.act==='bloqueado'&&x.d?.u===e.user);if(blk.length)ok(false,'Intentos de cambiar lo que vino de Binance',`${sum(blk,x=>x.d.n)} cambio(s) bloqueados y deshechos`);
+  return out;
+}
+const ACT={cambios:'Cambio en sus operaciones',binance:'Órdenes traídas de Binance',bloqueado:'Cambio bloqueado (era de Binance o recarga)',recarga:'Recarga',entrega:'Entrega de pesos al dueño',pago:'Pago de comisión',anula:'Anulación',confirma:'Confirmó',reclama:'Reclamó',empleado:'Empleado nuevo',comision:'Cambio de comisión',nombre:'Cambio de nombre',clave_cuenta:'Nueva contraseña',cuenta:'Cuenta activada/desactivada',binance_clave:'Clave de Binance puesta',binance_quita:'Clave de Binance quitada'};
+function aLine(x){const d=x.d||{},parts=[];
+  if(d.cambios)parts.push(d.cambios.map(c=>`${{nueva:'+',cambio:'cambió',borrada:'borró'}[c.a]||c.a} ${c.k} ${qf(c.qty)}${c.amt?' · '+money(c.amt):''}${c.ord?' · Binance '+String(c.ord).slice(-6):''}${c.campos?' ('+c.campos.join(', ')+')':''}`).slice(0,4).join('; ')+(d.cambios.length>4?` y ${d.cambios.length-4} más`:''));
+  if(x.act==='recarga')parts.push(d.kind==='usdt'?qf(d.qty)+' a '+fmt(d.cost):money(d.v));if(['entrega','pago'].includes(x.act))parts.push(money(d.v));
+  if(['anula','confirma','reclama'].includes(x.act))parts.push(d.tipo+' '+(d.qty?qf(d.qty):money(d.v))+(d.why?' · '+d.why:'')+(d.note?' · '+d.note:''));
+  if(x.act==='bloqueado')parts.push(d.n+' cambio(s) deshechos');if(x.act==='comision')parts.push(d.pct+'%');
+  return`<div class="li"><div class="row"><span><b>${esc(ACT[x.act]||x.act)}</b>${d.u&&d.u!==x.by?' · 👤 '+esc(d.u):''}</span><small>#${x.n}</small></div><small>${dayStr(x.t)} · por ${esc(x.by)}${parts.length?' · '+esc(parts.join(' ')):''}</small></div>`}
+async function loadAudit(force){if(!T.me)return;if(AUD.busy||(!force&&Date.now()-AUD.at<8e3))return audView();AUD.busy=true;try{AUD.log=await api('audit');AUD.at=Date.now()}catch{}AUD.busy=false;audView()}
+function repForm(id,owner){const es=owner?(T.team?.emps||[]):[];const d=new Date(),f=new Date(d.getFullYear(),d.getMonth(),1);const iso=x=>new Date(x-x.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+  return`<details class="when"><summary>📄 ${owner?'Reporte de un empleado':'Mi reporte'} (Excel o PDF)</summary>${owner?`<label>Empleado<select class="rpE">${es.map(e=>`<option value="${esc(e.user)}">${esc(e.name||e.user)}</option>`).join('')}</select></label>`:''}
+    <div class="row"><label>Desde<input type="date" class="rpF" value="${iso(f)}"></label><label>Hasta<input type="date" class="rpT" value="${iso(d)}"></label></div>
+    <div class="row" style="margin-top:6px"><button type="button" data-rp="csv">⬇ Excel (CSV)</button><button type="button" data-rp="pdf">⬇ PDF</button><button type="button" data-rp="share">📲 Compartir PDF</button></div>
+    <small>${owner?'Trae cada venta con orden, cliente, banco, USDT, pesos, costo, ganancia, su comisión y tu ganancia, más recargas, entregas y saldos.':'Trae cada venta con orden, cliente, banco, USDT, pesos y tu comisión, más recargas, entregas y lo pendiente.'}</small></details>`}
+function audView(){
+  const owner=T.me&&!T.me.boss,box=$(owner?'tAud':'myAud');if(!box||!T.me)return;
+  const L=AUD.log,head=L?(L.ok?`<div class="out">🔒 Registro sellado: <b>${L.n}</b> anotaciones en orden. Ninguna se puede borrar ni cambiar; si alguien tocara una, aquí saldría el aviso.</div>`:`<div class="out"><b class="dn">⚠ El registro no cuadra desde la anotación #${L.bad||'?'}: alguien lo tocó fuera de la app.</b></div>`):'<small>Cargando el registro…</small>';
+  let html='<h2 style="margin-top:16px">🧾 Auditoría</h2>'+head;
+  if(owner){for(const e of T.team?.emps||[]){const b=book(e.data?.data),s=stats(b,e.pct),ch=checks(e,b,s,T.team.funds.filter(x=>x.u===e.user),T.team.pays.filter(x=>x.u===e.user),true),bad=ch.filter(x=>!x.c).length;
+      html+=`<details class="when"><summary>${bad?'⚠':'✅'} ${esc(e.name||e.user)}: ${bad?bad+' cosa(s) por revisar':'todo cuadra'}</summary>`+ch.map(x=>li((x.c==='i'?'ℹ️ ':x.c?'✅ ':'<span class="dn">⚠</span> ')+x.t,`<small style="display:inline">${x.d}</small>`)).join('')+'</details>'}
+    html+=repForm('tRep',true)}
+  else{const e={user:T.me.user,name:T.me.name,pct:T.me.pct},s=stats(B,T.me.pct),ch=checks(e,B,s,T.me.funds,T.me.pays,false);
+    html+=ch.map(x=>li((x.c==='i'?'ℹ️ ':x.c?'✅ ':'<span class="dn">⚠</span> ')+x.t,`<small style="display:inline">${x.d}</small>`)).join('');
+    const un=[...T.me.funds.map(x=>({...x,f:1})),...T.me.pays.filter(p=>p.k==='got')].filter(x=>!x.ack).slice(-10).reverse();
+    if(un.length)html+='<h2 style="margin-top:14px">Confirma lo que recibiste y entregaste</h2>'+un.map(x=>`<div class="li"><div class="row"><span>${x.f?(x.kind==='usdt'?'Recarga '+qf(x.qty):'Pesos '+money(x.v)):'Entregaste '+money(x.v)}<small>${when(x.t)}</small></span><span><button type="button" data-ak="${esc(x.id)}" data-ok="1">✅ Sí</button> <button type="button" data-ak="${esc(x.id)}" data-ok="0">✋ No es así</button></span></div></div>`).join('');
+    const vd=T.me.voided||[];if(vd.length)html+='<small>Anulados por el dueño: '+vd.slice(-5).map(x=>(x.kind?'recarga '+qf(x.qty):'entrega '+money(x.v))+' ('+when(x.void.t)+')').join(', ')+'</small>';
+    html+=repForm('myRep',false)}
+  const ents=(L?.entries||[]).slice(-40).reverse();
+  html+=`<details class="when"><summary>📜 Registro de cambios (${L?.entries?.length||0})</summary>${ents.map(aLine).join('')||'<small>Todavía no hay anotaciones.</small>'}<div class="row" style="margin-top:6px"><button type="button" data-ax="1">⬇ Descargar registro (CSV)</button></div></details>`;
+  box.innerHTML=html;
+}
+document.addEventListener('click',async ev=>{const t=ev.target,d=t.dataset||{};
+  if(d.rp){const box=t.closest('details');report(box.querySelector('.rpE')?.value,d.rp==='csv'?'csv':'pdf',box.querySelector('.rpF').value,box.querySelector('.rpT').value,d.rp==='share')}
+  if(d.ak){const ok=d.ok==='1',note=ok?'':prompt('¿Qué no cuadra? (ej. me llegaron 150, no 200)');if(!ok&&note===null)return;
+    try{await api('ack','POST',{id:d.ak,ok,note:note||''});await window.axMe();loadAudit(true)}catch(e){alert(e.message)}}
+  if(d.ax&&AUD.log){const rows=[['#','Fecha','Quién','Qué','Empleado','Detalle','Sello']].concat(AUD.log.entries.map(x=>[x.n,dayStr(x.t),x.by,ACT[x.act]||x.act,x.d?.u||'',JSON.stringify(x.d||{}),x.h]));
+    hand('registro-auditoria-'+new Date().toISOString().slice(0,10)+'.csv','\ufeff'+rows.map(r=>r.map(v=>{const s=String(v??'');return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\r\n'),'text/csv',false)}
+});
+
+const R=render;render=function(){R();try{clients();cards();const emp=!!T.me?.boss;$('img').hidden=emp;$('own').closest('.panel').hidden=emp;if(emp)mine();audView()}catch(e){console.error(e)}};
 render();
 })();
 </script></body></html>

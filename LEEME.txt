@@ -12,12 +12,60 @@ NUEVO EN LA v33: TRAER TUS ÓRDENES DE BINANCE
   apodo del cliente.
 - Binance solo se consulta cuando la app está abierta: al abrirla y cada 5 minutos. Con el servidor
   dormido no gasta nada; al despertar se pone al día desde la última orden que trajo.
-- Solo el dueño ve sus órdenes. Los empleados no ven este panel.
+- Solo el dueño ve sus órdenes.
+- Empleados: en Más → Mi equipo pones la clave de solo lectura de cada empleado (la crea cada uno en
+  su propia cuenta de Binance). Sus órdenes se traen solas a su cuenta de empleado, con su comisión.
+  Las claves se guardan cifradas en el servidor, nadie las vuelve a ver, y la app no guarda una clave
+  que pueda retirar o transferir dinero. Avisa si una clave también puede operar.
+- Comisión de empleados: 20% de la GANANCIA de cada lote (no del lote) por defecto. Se cambia por
+  empleado con el botón "Cambiar %".
+
+CÓMO TRABAJA EL EQUIPO (v33)
+- Tú compras todos los USDT y se los envías a cada empleado ("Recargar USDT a su Binance", con la
+  fecha y hora reales del envío). El empleado solo vende. Sus ventas salen de tus recargas, a tu costo.
+- El cliente paga en la cuenta de banco del EMPLEADO. La venta se cierra en Binance cuando ese dinero
+  ya entró. El banco de cada venta sale solo del método de pago de la orden (si no existe, se crea),
+  con el apodo del cliente.
+- Su comisión: 20% de la ganancia de cada venta. Si una venta tuvo pérdida, su comisión es 0 y la
+  pérdida la asume el negocio. Él se queda con su comisión y te entrega el resto:
+      cobrado − cargos − su comisión = lo que te debe entregar
+  Cuando te entrega pesos, lo anotas en "Me entregó pesos" y baja lo pendiente.
+- El empleado ve el detalle completo de sus ventas (monto en USDT y pesos, precio, cliente, banco,
+  hora) y en verde su comisión. No ve tu ganancia (ojo: con el precio de la recarga y su comisión
+  se puede calcular, la app no lo puede impedir).
+- Lo que vino de Binance y tus recargas no los puede cambiar ni borrar: el servidor lo deshace y lo
+  anota en la auditoría.
+- Cuadre por empleado: USDT que le enviaste, vendidos según Binance, lo que le queda, lo que tiene
+  ahora en su Binance (si su clave lo permite) y la diferencia. Y por día y banco: lo que entró a sus
+  cuentas − su comisión = lo que te debe entregar.
+
+AUDITORÍA Y CONTABILIDAD (v33)
+- Registro sellado en el servidor: cada recarga, entrega, anulación, cambio de comisión, clave
+  puesta o quitada, órdenes traídas y cualquier cambio en las operaciones queda anotado en orden,
+  con quién lo hizo y cuándo. Cada anotación lleva un sello (sha256) encadenado con la anterior.
+  La app no tiene forma de borrarlo ni cambiarlo; si alguien tocara una anotación directamente en
+  la base de datos, la app avisa desde qué número no cuadra.
+- Anular ya no borra: queda como anulado, con el motivo, y el empleado lo ve.
+- El empleado confirma cada recarga y cada entrega ("✅ Sí" o "✋ No es así" con su nota). Tú ves
+  "confirmó", "reclamó: …" o "sin confirmar" en cada movimiento.
+- Revisiones automáticas por empleado: USDT recibidos − vendidos = le quedan; su Binance tiene lo
+  que dice la app; cada venta sale de una recarga; ninguna orden contada dos veces; solo vende lo que
+  le enviaste; cobrado − cargos − comisión − entregado = pendiente; reclamos; ventas con pérdida;
+  intentos de cambiar lo que vino de Binance.
+- Reportes por empleado y por fechas: Excel (CSV) y PDF, y "Compartir PDF" para WhatsApp.
+  El tuyo trae costo, ganancia del lote, su comisión y tu parte; el del empleado no trae lo tuyo.
+  Cada línea: fecha, tipo, orden de Binance, cliente, banco, USDT, precio, pesos, cargos, comisión,
+  lo que debe entregar, lo entregado, lo pendiente y los USDT que le quedan.
+- El registro completo también se descarga en CSV.
+- Las órdenes canceladas en Binance no se cuentan; solo las terminadas.
+- Todo se calcula con las órdenes de Binance. La app NO lee los bancos reales.
 
 VARIABLES PARA RENDER (servicio analytix-p2p-control → Environment)
   BINANCE_API_KEY   = la misma clave de solo lectura que usa Karavan
   BINANCE_SECRET    = el secreto de esa misma clave
   BINANCE_P2P_USER  = el usuario con el que TÚ entras a Analytix (en minúsculas)
+  CLAVES_CIFRADO    = una frase larga que inventes tú (solo para cifrar las claves de los empleados;
+                      si la cambias después, hay que volver a poner las claves)
 La clave queda solo en Render; nunca llega al celular.
 
 ARCHIVOS QUE CAMBIAN EN LA v33: index.html, server.js, merge.js, sw.js, LEEME.txt

@@ -144,25 +144,62 @@ setInterval(()=>checkAlerts().catch(()=>{}),120000);
 const BKEY=process.env.BINANCE_API_KEY||'',BSEC=process.env.BINANCE_SECRET||process.env.BINANCE_API_SECRET||'',BUSER=String(process.env.BINANCE_P2P_USER||'').trim().toLowerCase(),BAPI=process.env.BINANCE_API_URL||'https://api.binance.com';
 let bOff=0;const bCache=new Map();
 const bErr=(c,m)=>({'-2015':'Binance rechazó la clave: revisa que tenga permiso de lectura y que no esté limitada a otra IP.','-2014':'La clave de Binance (BINANCE_API_KEY) no tiene el formato correcto.','-1022':'La firma no coincide: revisa BINANCE_SECRET.','-1021':'La hora del servidor no coincide con Binance. Intenta de nuevo.'})[String(c)]||('Binance respondió: '+String(m).slice(0,120));
-async function bGet(pth,params){
+async function bGet(pth,params,cr={k:BKEY,s:BSEC},method='GET'){
   for(let tries=0;;tries++){
-    const q=new URLSearchParams({...params,recvWindow:'10000',timestamp:String(Date.now()+bOff)}).toString(),sig=crypto.createHmac('sha256',BSEC).update(q).digest('hex');
-    const r=await fetch(`${BAPI}${pth}?${q}&signature=${sig}`,{headers:{'X-MBX-APIKEY':BKEY},signal:AbortSignal.timeout(12000)}),j=await r.json().catch(()=>({}));
+    const q=new URLSearchParams({...params,recvWindow:'10000',timestamp:String(Date.now()+bOff)}).toString(),sig=crypto.createHmac('sha256',cr.s).update(q).digest('hex');
+    const r=await fetch(`${BAPI}${pth}?${q}&signature=${sig}`,{method,headers:{'X-MBX-APIKEY':cr.k},signal:AbortSignal.timeout(12000)}),j=await r.json().catch(()=>({}));
     if(j.code===-1021&&!tries){try{const t=await(await fetch(BAPI+'/api/v3/time',{signal:AbortSignal.timeout(8000)})).json();bOff=t.serverTime-Date.now()}catch{}continue}
     if(!r.ok||(j.code!==undefined&&j.code!=='000000'&&j.code!==0&&j.code!=='0'))throw Error(bErr(j.code,j.msg||j.message||('HTTP '+r.status)));
     return j;
   }
 }
-async function p2pOrders(since){
+async function p2pOrders(since,cr){
   const end=Date.now(),start=Math.max(since,end-90*864e5),out=[];
   for(const side of['BUY','SELL'])for(let a=start;a<end;a+=30*864e5){const b=Math.min(end,a+30*864e5);
     for(let page=1;page<=20;page++){
-      const j=await bGet('/sapi/v1/c2c/orderMatch/listUserOrderHistory',{tradeType:side,startTimestamp:String(a),endTimestamp:String(b),page:String(page),rows:'100'}),d=Array.isArray(j.data)?j.data:[];
+      const j=await bGet('/sapi/v1/c2c/orderMatch/listUserOrderHistory',{tradeType:side,startTimestamp:String(a),endTimestamp:String(b),page:String(page),rows:'100'},cr),d=Array.isArray(j.data)?j.data:[];
       for(const o of d)out.push({n:String(o.orderNumber||''),side:o.tradeType==='SELL'||o.tradeType==='BUY'?o.tradeType:side,asset:String(o.asset||''),fiat:String(o.fiat||''),qty:+o.amount||0,total:+o.totalPrice||0,price:+o.unitPrice||0,fee:+o.commission||0,status:String(o.orderStatus||''),t:+o.createTime||0,who:String(o.counterPartNickName||'').slice(0,40),pay:String(o.payMethodName||'').slice(0,40)});
       if(d.length<100)break;
     }}
   const seen=new Set();return out.filter(o=>/^\d{5,30}$/.test(o.n)&&o.status==='COMPLETED'&&o.qty>0&&o.price>0&&o.t>0&&!seen.has(o.n)&&seen.add(o.n));
 }
+// v33: claves de solo lectura de los empleados. Se guardan cifradas (AES-256-GCM con CLAVES_CIFRADO de Render),
+// nunca se devuelven al celular y solo el dueño las pone o las quita.
+const CIF=process.env.CLAVES_CIFRADO||'',cifKey=()=>crypto.createHash('sha256').update('analytix|'+CIF).digest();
+function seal(o){const iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',cifKey(),iv),ct=Buffer.concat([c.update(JSON.stringify(o)),c.final()]);return'v1:'+Buffer.concat([iv,c.getAuthTag(),ct]).toString('base64')}
+function unseal(x){const b=Buffer.from(String(x).slice(3),'base64'),d=crypto.createDecipheriv('aes-256-gcm',cifKey(),b.subarray(0,12));d.setAuthTag(b.subarray(12,28));return JSON.parse(Buffer.concat([d.update(b.subarray(28)),d.final()]))}
+async function empCred(u){const x=CIF&&await kv('GET','bkey:'+u);if(!x)return null;try{return unseal(x)}catch{return null}}
+// Qué permite una clave: se avisa si puede operar y se rechaza si puede retirar o mover dinero.
+async function perms(cr){const j=await bGet('/sapi/v1/account/apiRestrictions',{},cr);
+  const bad=[],warn=[];if(j.enableWithdrawals)bad.push('retirar');if(j.enableInternalTransfer||j.permitsUniversalTransfer)bad.push('transferir');
+  if(j.enableSpotAndMarginTrading)warn.push('operar en spot');if(j.enableMargin)warn.push('margen');if(j.enableFutures)warn.push('futuros');if(j.enableVanillaOptions)warn.push('opciones');
+  return{read:j.enableReading!==false,bad,warn,ip:!!j.ipRestrict}}
+let ownPerm=null;
+// Lo que vino de Binance (ord) y las recargas del dueño (fund) quedan como estaban en el servidor: el empleado no los cambia ni los borra.
+function protect(cur,inc){let nb=0;for(const k of Object.keys(cur||{})){if(!k.startsWith('ax2_')||typeof inc[k]!=='string')continue;let a,b;try{a=JSON.parse(cur[k]);b=JSON.parse(inc[k])}catch{continue}
+  let ch=false;for(const L of['lots','sales']){const keep=(a[L]||[]).filter(x=>x&&(x.ord||x.fund));if(!keep.length)continue;b[L]=Array.isArray(b[L])?b[L]:[];
+    for(const x of keep){const i=b[L].findIndex(y=>y&&y.id===x.id);if(i<0||JSON.stringify(b[L][i])!==JSON.stringify(x)){if(i<0)b[L].push(x);else b[L][i]=x;ch=true;nb++}if(b.del&&b.del[x.id]){delete b.del[x.id];if(!ch)nb++;ch=true}}}
+  if(ch)inc[k]=JSON.stringify(b)}return nb}
+// Registro de auditoría: cada cambio de dinero queda anotado en orden y encadenado con un sello (sha256).
+// La app no tiene forma de borrarlo ni de cambiarlo; si alguien lo tocara en la base de datos, el sello ya no cuadra y la app lo avisa.
+const aLocks=new Map();
+const aHash=(prev,e)=>crypto.createHash('sha256').update(prev+JSON.stringify({n:e.n,t:e.t,by:e.by,act:e.act,d:e.d})).digest('hex');
+async function audit(owner,by,act,d){if(!owner)return;const job=(aLocks.get(owner)||Promise.resolve()).catch(()=>{}).then(async()=>{
+  const head=JSON.parse(await kv('GET','audith:'+owner)||'{"n":0,"h":""}'),e={n:head.n+1,t:new Date().toISOString(),by,act,d};e.h=aHash(head.h,e);
+  await kv('RPUSH','audit:'+owner,JSON.stringify(e));await kv('SET','audith:'+owner,JSON.stringify({n:e.n,h:e.h}))});
+  aLocks.set(owner,job);try{await job}catch(e){console.error('audit',e.message)}}
+// Qué cambió entre lo guardado y lo nuevo: operaciones nuevas, cambiadas o borradas (sin ganancias).
+function diffBooks(a,b){const out=[];const sm=(L,it)=>({id:it.id,k:L==='lots'?(it.fund?'recarga':'compra'):(it.tr?'envío':'venta'),qty:+it.qty||0,amt:Math.round((L==='lots'?(+it.qty||0)*(+it.price||0):+it.amt||0)*100)/100,price:+it.price||0,...(it.ord?{ord:String(it.ord)}:{}),...(it.who?{who:String(it.who).slice(0,40)}:{}),...(it.t?{at:it.t}:{})});
+  for(const k of Object.keys(b||{})){if(!k.startsWith('ax2_'))continue;let x,y;try{x=JSON.parse(a?.[k]||'{}');y=JSON.parse(b[k])}catch{continue}
+    for(const L of['lots','sales']){const m=new Map((x[L]||[]).filter(i=>i&&i.id).map(i=>[i.id,i]));
+      for(const i of y[L]||[]){if(!i||!i.id||y.del?.[i.id])continue;const o=m.get(i.id);
+        if(!o){if(!x.del?.[i.id])out.push({a:'nueva',p:k.slice(4),...sm(L,i)});continue}
+        const ch=Object.keys({...o,...i}).filter(f=>!['u','alloc'].includes(f)&&JSON.stringify(o[f])!==JSON.stringify(i[f]));
+        if(ch.length)out.push({a:'cambio',p:k.slice(4),...sm(L,i),campos:ch.slice(0,8),antes:Object.fromEntries(ch.slice(0,8).filter(f=>typeof o[f]!=='object').map(f=>[f,o[f]]))})}
+      for(const id of Object.keys(y.del||{}))if(!x.del?.[id]&&m.has(id))out.push({a:'borrada',p:k.slice(4),...sm(L,m.get(id))})}}
+  return out}
+async function auditData(owner,by,who,act,before,after){const c=diffBooks(before,after);if(!c.length)return;
+  for(let i=0;i<c.length;i+=60)await audit(owner,by,act,{u:who,cambios:c.slice(i,i+60)})}
 async function account(req,res,p){
   const out=(code,o)=>send(res,code,'application/json',JSON.stringify(o));
   try{
@@ -202,10 +239,12 @@ async function account(req,res,p){
       const{v,data}=await body(req,6e6);if(!data||typeof data!=='object')return out(400,{error:'datos no válidos'});
       const job=(locks.get(u)||Promise.resolve()).catch(()=>{}).then(async()=>{
         const cur=unpack(await kv('GET','data:'+u))||{v:0,data:{}};
-        if(cur.v===v){await kv('SET','data:'+u,pack({v:v+1,data}));await kv('SET','ver:'+u,String(v+1));return out(200,{v:v+1})}
+        const own=rec?.boss||u,nb=rec?.boss?protect(cur.data,data):0;
+        if(nb)await audit(own,u,'bloqueado',{u,n:nb});
+        if(cur.v===v){await auditData(own,u,u,'cambios',cur.data,data);await kv('SET','data:'+u,pack({v:v+1,data}));await kv('SET','ver:'+u,String(v+1));return out(200,nb?{v:v+1,data,merged:true}:{v:v+1})}
         // Otro celular guardó antes: se juntan los dos sin perder nada.
         if(!AXM)return out(409,{error:'Hay cambios de otro equipo.'});
-        const merged=AXM.mergeData(cur.data,data);await kv('SET','data:'+u,pack({v:cur.v+1,data:merged}));await kv('SET','ver:'+u,String(cur.v+1));out(200,{v:cur.v+1,data:merged,merged:true});
+        const merged=AXM.mergeData(cur.data,data);if(rec?.boss)protect(cur.data,merged);await auditData(own,u,u,'cambios',cur.data,merged);await kv('SET','data:'+u,pack({v:cur.v+1,data:merged}));await kv('SET','ver:'+u,String(cur.v+1));out(200,{v:cur.v+1,data:merged,merged:true});
       });
       locks.set(u,job);return await job;
     }
@@ -222,28 +261,54 @@ async function account(req,res,p){
       }
     }
     if(p==='/api/binance'&&req.method==='GET'){
-      const on=!!(BKEY&&BSEC&&BUSER),mine=on&&u===BUSER,since=Number(new URL(req.url,'http://x').searchParams.get('since'));
-      if(!on)return out(200,{on,mine:false,keys:!!(BKEY&&BSEC),you:u}); // aún sin configurar: se le dice qué poner
-      if(!since||!mine)return out(200,{on,mine});
-      if(await limit('bin:'+u,30,3600))return out(429,{error:'Demasiadas consultas a Binance. Espera unos minutos.'});
-      const key=Math.floor(since/6e4)+'|'+Math.floor(Date.now()/6e4),c=bCache.get(key);
-      try{const orders=c||await p2pOrders(since);if(bCache.size>20)bCache.clear();bCache.set(key,orders);return out(200,{on,mine,orders,at:Date.now()})}
+      const qs=new URL(req.url,'http://x').searchParams,since=Number(qs.get('since')),who=String(qs.get('user')||'').toLowerCase();
+      const on=!!(BKEY&&BSEC&&BUSER);let cr=null,target=u;
+      if(who&&who!==u){ // el dueño pide las órdenes de un empleado suyo
+        if(rec?.boss)return out(403,{error:'No permitido'});const t=unpack(await kv('GET','team:'+u))||{emps:{}};
+        if(!(who in (t.emps||{})))return out(404,{error:'Ese empleado no es de tu equipo.'});cr=await empCred(who);target=who;
+        if(!cr)return out(200,{mine:false,error:'Ese empleado no tiene clave de Binance.'});
+      }else if(rec?.boss){cr=await empCred(u);if(!cr)return out(200,{on:false,mine:false,emp:true})}
+      else{if(!on)return out(200,{on,mine:false,keys:!!(BKEY&&BSEC),you:u});if(u!==BUSER)return out(200,{on,mine:false});cr={k:BKEY,s:BSEC}}
+      if(qs.get('bal')){if(await limit('bal:'+target,60,3600))return out(429,{error:'Espera unos minutos.'});
+        try{const j=await bGet('/sapi/v1/asset/get-funding-asset',{asset:'USDT'},cr,'POST'),a=(Array.isArray(j)?j:[]).find(x=>x.asset==='USDT')||{},n=x=>Number(x)||0;
+          return out(200,{free:n(a.free),locked:n(a.locked)+n(a.freeze),total:n(a.free)+n(a.locked)+n(a.freeze)+n(a.withdrawing),at:Date.now()})}catch(e){return out(502,{error:e.message})}}
+      if(!since){let warn=[];if(!who&&!rec?.boss){try{ownPerm??=await perms(cr);warn=[...ownPerm.bad,...ownPerm.warn]}catch{}}return out(200,{on:true,mine:true,warn,emp:!!rec?.boss})}
+      if(await limit('bin:'+target,40,3600))return out(429,{error:'Demasiadas consultas a Binance. Espera unos minutos.'});
+      const key=target+'|'+Math.floor(since/6e4)+'|'+Math.floor(Date.now()/6e4),c=bCache.get(key);
+      try{const orders=c||await p2pOrders(since,cr);if(bCache.size>40)bCache.clear();bCache.set(key,orders);return out(200,{on:true,mine:true,orders,at:Date.now()})}
       catch(e){return out(502,{error:e.message})}
     }
     // Equipo: el dueño crea cuentas para sus empleados, les recarga USDT o pesos y les paga su comisión.
     if(p==='/api/me'&&req.method==='GET'){
       if(!rec?.boss){const t=unpack(await kv('GET','team:'+u))||{emps:{}};return out(200,{user:u,boss:null,emps:Object.keys(t.emps||{}).length})}
       const t=unpack(await kv('GET','team:'+rec.boss))||{emps:{},pays:[],funds:[]},e=(t.emps||{})[u]||{};
-      return out(200,{user:u,boss:rec.boss,name:e.name||u,pct:Number(e.pct)||0,pays:(t.pays||[]).filter(x=>x.u===u),funds:(t.funds||[]).filter(x=>x.u===u)});
+      const all=[...(t.pays||[]),...(t.funds||[])].filter(x=>x.u===u);
+      return out(200,{user:u,boss:rec.boss,name:e.name||u,pct:Number(e.pct)||0,pays:(t.pays||[]).filter(x=>x.u===u&&!x.void),funds:(t.funds||[]).filter(x=>x.u===u&&!x.void),voided:all.filter(x=>x.void)});
     }
+    if(p==='/api/ack'&&req.method==='POST'){
+      if(!rec?.boss)return out(403,{error:'Esto lo usa el empleado.'});
+      const q=await body(req),key='team:'+rec.boss,ok=!!q.ok,note=String(q.note||'').slice(0,120);
+      const job=(locks.get(key)||Promise.resolve()).catch(()=>{}).then(async()=>{const t={emps:{},pays:[],funds:[],...(unpack(await kv('GET',key))||{})};
+        const x=[...t.pays,...t.funds].find(x=>x.id===q.id&&x.u===u&&!x.void);if(!x)return out(404,{error:'No encontrado'});
+        x.ack={t:new Date().toISOString(),ok,note};await kv('SET',key,pack(t));
+        await audit(rec.boss,u,ok?'confirma':'reclama',{u,id:x.id,tipo:x.kind?'recarga':x.k==='got'?'entrega':'pago',qty:x.qty,v:x.v,note});out(200,{ok:true})});
+      locks.set(key,job);return await job}
+    if(p==='/api/audit'&&req.method==='GET'){
+      const own=rec?.boss||u,sp=new URL(req.url,'http://x').searchParams,who=rec?.boss?u:String(sp.get('user')||'').toLowerCase();
+      const raw=(await kv('LRANGE','audit:'+own,'0','-1'))||[],head=JSON.parse(await kv('GET','audith:'+own)||'{"n":0,"h":""}');
+      let prev='',ok=true,bad=0,list=[];for(const r of raw){let e;try{e=JSON.parse(r)}catch{ok=false;continue}if(e.n!==(list.length?list.at(-1).n+1:1)||aHash(prev,e)!==e.h){ok=false;bad=bad||e.n||1}prev=e.h;list.push(e)}
+      if(list.length!==head.n||(head.n&&prev!==head.h))ok=false;
+      if(who)list=list.filter(e=>e.d?.u===who||e.by===who);
+      return out(200,{ok,bad,n:head.n,entries:list.slice(-1500)})}
     if(p==='/api/team'){
       if(rec?.boss)return out(403,{error:'Solo el dueño ve el equipo.'});
       const key='team:'+u,read=async()=>({emps:{},pays:[],funds:[],...(unpack(await kv('GET',key))||{})});
       if(req.method==='GET'){const t=await read(),emps=[];
-        for(const x of Object.keys(t.emps).slice(0,20)){const r=JSON.parse(await kv('GET','user:'+x)||'null');emps.push({user:x,...t.emps[x],off:!!r?.off,data:unpack(await kv('GET','data:'+x))||{v:0,data:{}}})}
-        return out(200,{emps,pays:t.pays,funds:t.funds})}
+        for(const x of Object.keys(t.emps).slice(0,20)){const r=JSON.parse(await kv('GET','user:'+x)||'null');const bk=CIF?await kv('GET','bkey:'+x):null;let bin=null;if(bk){try{const c=unseal(bk);bin={t:c.t,warn:c.warn||[]}}catch{bin={t:0,broken:true}}}
+        emps.push({user:x,...t.emps[x],off:!!r?.off,bin,data:unpack(await kv('GET','data:'+x))||{v:0,data:{}}})}
+        return out(200,{emps,pays:t.pays.filter(x=>!x.void),funds:t.funds.filter(x=>!x.void),voided:[...t.pays,...t.funds].filter(x=>x.void).slice(-300)})}
       if(req.method!=='POST')return out(405,{error:'No permitido'});
-      const q=await body(req),emp=String(q.user||'').trim().toLowerCase(),note=String(q.note||'').slice(0,80);
+      const q=await body(req,6e6),emp=String(q.user||'').trim().toLowerCase(),note=String(q.note||'').slice(0,80);
       const job=(locks.get(key)||Promise.resolve()).catch(()=>{}).then(async()=>{
         const t=await read(),mine=emp in t.emps,er=mine?JSON.parse(await kv('GET','user:'+emp)||'null'):null;
         if(q.op==='add'){
@@ -258,13 +323,35 @@ async function account(req,res,p){
         else if(q.op==='pass'||q.op==='off'){if(!er||er.boss!==u)return out(404,{error:'No encontrado'});
           if(q.op==='pass'){const pw=String(q.pass||'');if(pw.length<8||pw.length>100)return out(400,{error:'Contraseña de 8 o más.'});er.salt=crypto.randomBytes(16).toString('hex');er.hash=(await scrypt(pw,er.salt,64)).toString('hex')}else er.off=!!q.off;
           await kv('SET','user:'+emp,JSON.stringify(er))}
-        else if(q.op==='pay'){const v=Number(q.v);if(!(v>0&&v<1e9))return out(400,{error:'Monto no válido.'});t.pays.push({id:newId(),u:emp,t:new Date().toISOString(),v,note})}
+        else if(q.op==='pay'){const v=Number(q.v);if(!(v>0&&v<1e9))return out(400,{error:'Monto no válido.'});t.pays.push({id:newId(),u:emp,t:new Date().toISOString(),v,note,k:q.k==='got'?'got':'pay'}) /* got = el empleado te entregó pesos */}
         else if(q.op==='fund'){const kind=q.kind==='dop'?'dop':'usdt',qty=Number(q.qty),cost=Number(q.cost),v=Number(q.v),pair=/^[A-Z0-9]{2,6}\/[A-Z0-9]{2,6}$/.test(q.pair)?q.pair:'USDT/DOP';
           if(kind==='usdt'?!(qty>0&&cost>0&&qty<1e9&&cost<1e9):!(v>0&&v<1e9))return out(400,{error:'Monto no válido.'});
-          t.funds.push({id:/^\d{10,20}$/.test(q.id)?q.id:newId(),u:emp,t:new Date().toISOString(),kind,qty:kind==='usdt'?qty:0,cost:kind==='usdt'?cost:0,v:kind==='dop'?v:qty*cost,pair,note})}
-        else if(q.op==='undo'){t.pays=t.pays.filter(x=>x.id!==q.id);t.funds=t.funds.filter(x=>x.id!==q.id)}
+          const ft=Date.parse(q.t),tt=ft&&ft<=Date.now()+3e5&&ft>=Date.now()-120*864e5?new Date(ft).toISOString():new Date().toISOString();
+          t.funds.push({id:/^\d{10,20}$/.test(q.id)?q.id:newId(),u:emp,t:tt,kind,qty:kind==='usdt'?qty:0,cost:kind==='usdt'?cost:0,v:kind==='dop'?v:qty*cost,pair,note})}
+        else if(q.op==='bkey'){
+          if(!CIF)return out(400,{error:'Falta poner CLAVES_CIFRADO en Render para guardar claves de empleados.'});
+          const k=String(q.key||'').trim(),sc=String(q.secret||'').trim();if(!/^[A-Za-z0-9]{20,128}$/.test(k)||!/^[A-Za-z0-9]{20,128}$/.test(sc))return out(400,{error:'La clave o el secreto no tienen el formato de Binance.'});
+          let pm;try{pm=await perms({k,s:sc})}catch(e){return out(400,{error:e.message})}
+          if(pm.bad.length)return out(400,{error:'Esa clave puede '+pm.bad.join(' y ')+'. Por seguridad no la guardo: crea una de solo lectura.'});
+          if(!pm.read)return out(400,{error:'Esa clave no tiene permiso de lectura.'});
+          await kv('SET','bkey:'+emp,seal({k,s:sc,t:Date.now(),warn:pm.warn}));await audit(u,u,'binance_clave',{u:emp,warn:pm.warn});return out(200,{ok:true,warn:pm.warn})}
+        else if(q.op==='bkeydel'){await kv('DEL','bkey:'+emp);await audit(u,u,'binance_quita',{u:emp});return out(200,{ok:true})}
+        else if(q.op==='data'){ // el dueño trae las órdenes de un empleado a su cuenta: se juntan sin pisar nada
+          if(!/^ax2_[A-Z0-9]{2,6}\/[A-Z0-9]{2,6}$/.test(q.key)||typeof q.value!=='string'||q.value.length>5e6||!AXM)return out(400,{error:'Datos no válidos.'});
+          const cur=unpack(await kv('GET','data:'+emp))||{v:0,data:{}},merged=AXM.mergeData(cur.data,{[q.key]:q.value});protect(cur.data,merged);await auditData(u,u,emp,'binance',cur.data,merged);
+          await kv('SET','data:'+emp,pack({v:cur.v+1,data:merged}));await kv('SET','ver:'+emp,String(cur.v+1));return out(200,{ok:true})}
+        else if(q.op==='undo'){const x=[...t.pays,...t.funds].find(x=>x.id===q.id&&!x.void);if(!x)return out(404,{error:'No encontrado'});x.void={t:new Date().toISOString(),by:u,why:note};await audit(u,u,'anula',{u:x.u,id:x.id,tipo:x.kind?'recarga':x.k==='got'?'entrega':'pago',qty:x.qty,v:x.v,why:note})}
         else return out(400,{error:'Acción no válida.'});
-        t.pays=t.pays.slice(-5000);t.funds=t.funds.slice(-5000);await kv('SET',key,pack(t));out(200,{ok:true});
+        t.pays=t.pays.slice(-5000);t.funds=t.funds.slice(-5000);await kv('SET',key,pack(t));
+        const lp=t.pays.at(-1),lf=t.funds.at(-1);
+        if(q.op==='add')await audit(u,u,'empleado',{u:emp,name:t.emps[emp].name,pct:t.emps[emp].pct});
+        else if(q.op==='pct')await audit(u,u,'comision',{u:emp,pct:t.emps[emp].pct});
+        else if(q.op==='name')await audit(u,u,'nombre',{u:emp,name:t.emps[emp].name});
+        else if(q.op==='pass')await audit(u,u,'clave_cuenta',{u:emp});
+        else if(q.op==='off')await audit(u,u,'cuenta',{u:emp,off:!!q.off});
+        else if(q.op==='pay')await audit(u,u,lp.k==='got'?'entrega':'pago',{u:emp,id:lp.id,v:lp.v,note:lp.note});
+        else if(q.op==='fund')await audit(u,u,'recarga',{u:emp,id:lf.id,kind:lf.kind,qty:lf.qty,cost:lf.cost,v:lf.v,at:lf.t,note:lf.note});
+        out(200,{ok:true});
       });
       locks.set(key,job);return await job;
     }
@@ -274,7 +361,7 @@ async function account(req,res,p){
 http.createServer((req,res)=>{
   const route=req.url.split('?')[0];
   if(route==='/api/config')return send(res,200,'application/json',JSON.stringify({google:GID}));
-  if(['/api/register','/api/login','/api/logout','/api/data','/api/google','/api/push','/api/me','/api/team','/api/binance'].includes(route))return account(req,res,route);
+  if(['/api/register','/api/login','/api/logout','/api/data','/api/google','/api/push','/api/me','/api/team','/api/binance','/api/ack','/api/audit'].includes(route))return account(req,res,route);
   if(req.method!=='GET'&&req.method!=='HEAD')return send(res,405,'text/plain','Method not allowed');
   let p=req.url.split('?')[0];
   if(p==='/healthz'||p==='/api/health')return send(res,200,'application/json',JSON.stringify({ok:true,db,service:'analytix-p2p-control',version:33,binance:!!(BKEY&&BSEC&&BUSER),awakeSince:new Date(started).toISOString(),lastSample:last,timestamp:new Date().toISOString()}));
