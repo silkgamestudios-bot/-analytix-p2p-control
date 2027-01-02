@@ -224,7 +224,7 @@ async function account(req,res,p){
     if(p==='/api/google'&&req.method==='POST'){
       const c=await google((await body(req)).credential).catch(()=>null);
       if(!c)return out(401,{error:'No se pudo verificar tu cuenta de Google.'});
-      const token=crypto.randomBytes(32).toString('hex');await kv('SET','sess:'+token,'g:'+c.sub,'EX',2592000);
+      if(c.email)await kv('SET','gmail:g:'+c.sub,String(c.email).trim().toLowerCase());const token=crypto.randomBytes(32).toString('hex');await kv('SET','sess:'+token,'g:'+c.sub,'EX',2592000);
       return out(200,{token,user:'g:'+c.sub,name:c.email||c.name});
     }
     const token=(req.headers.authorization||'').slice(7),u=/^[0-9a-f]{64}$/.test(token)&&await kv('GET','sess:'+token);
@@ -268,7 +268,7 @@ async function account(req,res,p){
         if(!(who in (t.emps||{})))return out(404,{error:'Ese empleado no es de tu equipo.'});cr=await empCred(who);target=who;
         if(!cr)return out(200,{mine:false,error:'Ese empleado no tiene clave de Binance.'});
       }else if(rec?.boss){cr=await empCred(u);if(!cr)return out(200,{on:false,mine:false,emp:true})}
-      else{if(!on)return out(200,{on,mine:false,keys:!!(BKEY&&BSEC),you:u});if(u!==BUSER)return out(200,{on,mine:false});cr={k:BKEY,s:BSEC}}
+      else{const em=u.startsWith('g:')?String(await kv('GET','gmail:'+u)||''):'';/* v34: con Google vale tu correo */if(!on)return out(200,{on,mine:false,keys:!!(BKEY&&BSEC),you:em||u});if(u!==BUSER&&(!em||em!==BUSER))return out(200,{on,mine:false,keys:true,you:em||u});cr={k:BKEY,s:BSEC}}
       if(qs.get('bal')){if(await limit('bal:'+target,60,3600))return out(429,{error:'Espera unos minutos.'});
         try{const j=await bGet('/sapi/v1/asset/get-funding-asset',{asset:'USDT'},cr,'POST'),a=(Array.isArray(j)?j:[]).find(x=>x.asset==='USDT')||{},n=x=>Number(x)||0;
           return out(200,{free:n(a.free),locked:n(a.locked)+n(a.freeze),total:n(a.free)+n(a.locked)+n(a.freeze)+n(a.withdrawing),at:Date.now()})}catch(e){return out(502,{error:e.message})}}
@@ -280,7 +280,7 @@ async function account(req,res,p){
     }
     // Equipo: el dueño crea cuentas para sus empleados, les recarga USDT o pesos y les paga su comisión.
     if(p==='/api/me'&&req.method==='GET'){
-      if(!rec?.boss){const t=unpack(await kv('GET','team:'+u))||{emps:{}};return out(200,{user:u,boss:null,emps:Object.keys(t.emps||{}).length})}
+      if(!rec?.boss){const t=unpack(await kv('GET','team:'+u))||{emps:{}},em=u.startsWith('g:')?String(await kv('GET','gmail:'+u)||''):'';return out(200,{user:u,boss:null,emps:Object.keys(t.emps||{}).length,code:em||u})}
       const t=unpack(await kv('GET','team:'+rec.boss))||{emps:{},pays:[],funds:[]},e=(t.emps||{})[u]||{};
       const all=[...(t.pays||[]),...(t.funds||[])].filter(x=>x.u===u);
       return out(200,{user:u,boss:rec.boss,name:e.name||u,pct:Number(e.pct)||0,pays:(t.pays||[]).filter(x=>x.u===u&&!x.void),funds:(t.funds||[]).filter(x=>x.u===u&&!x.void),voided:all.filter(x=>x.void)});
@@ -364,7 +364,7 @@ http.createServer((req,res)=>{
   if(['/api/register','/api/login','/api/logout','/api/data','/api/google','/api/push','/api/me','/api/team','/api/binance','/api/ack','/api/audit'].includes(route))return account(req,res,route);
   if(req.method!=='GET'&&req.method!=='HEAD')return send(res,405,'text/plain','Method not allowed');
   let p=req.url.split('?')[0];
-  if(p==='/healthz'||p==='/api/health')return send(res,200,'application/json',JSON.stringify({ok:true,db,service:'analytix-p2p-control',version:33,binance:!!(BKEY&&BSEC&&BUSER),awakeSince:new Date(started).toISOString(),lastSample:last,timestamp:new Date().toISOString()}));
+  if(p==='/healthz'||p==='/api/health')return send(res,200,'application/json',JSON.stringify({ok:true,db,service:'analytix-p2p-control',version:34,binance:!!(BKEY&&BSEC&&BUSER),awakeSince:new Date(started).toISOString(),lastSample:last,timestamp:new Date().toISOString()}));
   if(p==='/api/p2p'||p==='/api/history'){
     const q=new URLSearchParams(req.url.split('?')[1]),asset=q.get('asset'),fiat=q.get('fiat'),ok=/^[A-Z0-9]{2,6}$/;
     if(!ok.test(asset)||!ok.test(fiat))return send(res,400,'application/json','{"ok":false,"error":"par no válido"}');

@@ -1,3 +1,13 @@
+ANALYTIX P2P v34 · Silk Software
+==================================
+ARREGLO DE LA v34: TRAER ÓRDENES DE BINANCE
+- Si entras con Google, BINANCE_P2P_USER puede ser tu correo de Google (en minúsculas).
+  Sal de la app y vuelve a entrar con Google una vez, para que el servidor guarde tu correo.
+- Si BINANCE_P2P_USER no coincide, Más → "Importar de Binance" ya no desaparece: te dice cuál es
+  tu usuario para ponerlo en Render.
+- Más → Tu cuenta: tu código para Render con botón "Copiar código".
+ARCHIVOS QUE CAMBIAN: index.html, server.js, sw.js, LEEME.txt
+
 ANALYTIX P2P v33 · Silk Software
 ==================================
 

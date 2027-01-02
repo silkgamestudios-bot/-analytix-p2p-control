@@ -631,7 +631,7 @@ async function api(path,method='GET',body){
   const r=await fetch('./api/'+path,{method,cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(L.ax_token||'')},body:body&&JSON.stringify(body)}),j=await r.json().catch(()=>({}));
   if(!r.ok)throw Object.assign(Error(j.error||'Error '+r.status),{code:r.status});return j;
 }
-el('more').insertAdjacentHTML('beforeend','<div class="panel"><h2>Tu cuenta</h2><div id="who"></div><small id="cloud"></small><button class="go" id="out">Cerrar sesión</button></div>');
+el('more').insertAdjacentHTML('beforeend','<div class="panel"><h2>Tu cuenta</h2><div id="who"></div><div id="myCode" hidden></div><small id="cloud"></small><button class="go" id="out">Cerrar sesión</button></div>');
 const gate=m=>{el('gate').hidden=false;el('gMsg').textContent=m||''},status=t=>el('cloud').textContent=t;
 let ready=false,busy=false;
 // v32: lo de la cuenta y lo de este celular se juntan; ya no se pisa ni se recarga la página.
@@ -912,7 +912,7 @@ async function loadTeam(){if(!T.me||T.me.boss)return;try{T.team=await api('team'
   if(localStorage.ax_binauto!=='0')for(const e of T.team?.emps||[]){if(!e.bin||e.bin.broken||e.off)continue;let at=0;try{at=JSON.parse(e.data?.data?.['ax2_'+P]||'{}').imp?.at||0}catch{}if(Date.now()-at>5*6e4)importEmp(e,true)}}
 window.axMe=async()=>{try{T.me=await api('me')}catch{return}
   const w=document.getElementById('who');if(w&&T.me.boss)w.textContent=(T.me.name||T.me.user)+' · equipo de '+T.me.boss.replace(/^g:.*/,'tu jefe');
-  applyFunds();mine();teamView();loadAudit();if(!T.me.boss&&(T.me.emps||!$('teamP').hidden))loadTeam();cards();if(T.me.boss)render();binStatus()};
+  {const mc=document.getElementById('myCode');if(mc&&!T.me.boss&&T.me.code){mc.hidden=false;mc.innerHTML='<small>Tu código para Render (BINANCE_P2P_USER):</small><div class="out"><b id="myCodeV"></b></div><button class="go" id="myCodeB">📋 Copiar código</button>';document.getElementById('myCodeV').textContent=T.me.code;document.getElementById('myCodeB').onclick=async e=>{try{await navigator.clipboard.writeText(T.me.code);e.target.textContent='✅ Copiado'}catch{prompt('Cópialo:',T.me.code)}}}}applyFunds();mine();teamView();loadAudit();if(!T.me.boss&&(T.me.emps||!$('teamP').hidden))loadTeam();cards();if(T.me.boss)render();binStatus()};
 setInterval(()=>{if(document.hidden||!T.me)return;if(T.me.boss)window.axMe();else if($('more').classList.contains('on'))loadTeam()},60000);
 document.querySelector('[data-t=more]').addEventListener('click',()=>{if(T.me&&!T.me.boss)loadTeam()});
 
@@ -977,7 +977,7 @@ function importBook(bk,orders,pair,bankList,wb){
 }
 const sinceOf=bk=>Math.max(bk.imp?.from||Date.now()-7*864e5,(bk.imp?.last||0)-36e5);
 function binView(){
-  const st=BIN.st,boss=!!T.me?.boss,on=!!st&&(st.mine||(!st.on&&!boss&&!st.emp));$('binP').hidden=!on;if(!on)return;
+  const st=BIN.st,boss=!!T.me?.boss,on=!!st&&(st.mine||(!boss&&!st.emp));$('binP').hidden=!on;if(!on)return;
   if(!$('binFrom').value)$('binFrom').value=new Date(B.imp?.from||Date.now()-7*864e5).toISOString().slice(0,10);
   $('binAuto').checked=localStorage.ax_binauto!=='0';
   if(!st.mine){$('binGo').hidden=true;$('binTxt').innerHTML=`<div class="out">${st.keys?'La clave de Binance ya está en el servidor.':'Falta poner la clave de Binance en Render (BINANCE_API_KEY y BINANCE_SECRET).'}<br>Tu usuario en esta app es <b>${esc(st.you||'')}</b>. En Render pon <b>BINANCE_P2P_USER</b> = <b>${esc(st.you||'')}</b> para que solo tú veas tus órdenes.</div>`;return}
