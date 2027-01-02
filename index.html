@@ -161,12 +161,13 @@ function applyCom(){
 function comUI(){
   const c=B.set.com;
   for(const id of['buy','sell','more']){const s=$(id),form=s.querySelector('.com');
-    form.hidden=id==='more'?false:!!edit||(!!c&&!comOpen);
+    form.hidden=id==='more'?false:!!edit||!comOpen;
     const fees=s.querySelector('.fees');if(fees)fees.hidden=!edit;
     if(!form.contains(document.activeElement)&&c){form.querySelector('.cB').value=c.b||'';form.querySelector('.cT').value=c.t;form.querySelector('.cQ').value=c.q||'';form.querySelector('.cQb').value=c.qb||''}
     form.querySelector('.cT').options[1].textContent=F+' fijo';
     const box=s.querySelector('.comBox');if(!box)continue;
-    box.hidden=!c||!!edit;
+    box.hidden=!!edit;
+    if(!c)box.innerHTML=`<div class="out row"><span>Aún no guardas tu comisión del banco y de Binance.<br><small>Se escribe una vez y se pone sola en cada operación.</small></span><button type="button" class="cE">${comOpen?'Cerrar':'Ponerla'}</button></div>`;
     if(c){const fee=n($(id==='buy'?'bFee':'sFee').value),q=n($('sFeeQ').value);
       box.innerHTML=`<div class="out row"><span>✔ Comisión guardada: banco ${c.t==='p'?fmt(c.b)+'%':money(c.b)}${fee?' = <b>'+money(fee)+'</b>':''}${id==='sell'&&c.q?`<br>Binance ${fmt(c.q)}%${q?' = <b>'+qf(q)+'</b>':''}`:''}${id==='buy'&&c.qb?`<br>Binance al comprar ${fmt(c.qb)}%`:''}</span><button type="button" class="cE">${comOpen?'Cerrar':'Cambiar'}</button></div>`}
   }
@@ -235,9 +236,11 @@ function calc(){
   const cb=costIn(buy),gan=netOut(sell)-cb,min=minOut(cb,t);
   let h=sell&&buy&&!EMP()?`<div class="out">Compras a <b>${money(buy)}</b> y vendes a <b>${money(sell)}</b>: ${gan>0?'ganas':'pierdes'} <b class="${gan>0?'up':'dn'}">${money(Math.abs(gan))}</b> por ${A} (<b>${fmt(gan/cb*100)}%</b>${c?', con comisiones':''}).<br>Precio MÍNIMO de venta para tu meta de ${fmt(t)}%: <b>${money(min)}</b>${sell>=min-1e-9?' ✅ tu precio ya la cumple.':''}</div>`:'';
   flota(sell);lado(sell,buy);$('mAuto').hidden=!B.market.manual;
-  const ol=open();for(const l of ol.slice(0,15)){const u=unit(l),r=rem(l),g=netOut(sell)-u,pc=g/u*100,goal=minOut(u,t);
-    h+=`<div class="out"><b>${lab(l.id)}: ${qf(r)}</b> (te costó ${fmt(u)})<br>`+(sell?`${EMP()?'':`Ganas <b class="${g>0?'up':'dn'}">${fmt(pc)}%</b>: ${money(g)} por cada ${A}, ${money(g*r)} en el lote.<br>`}${pc>=t?'✅ Buen momento: cumple tu meta.':g>0?'🟡 Ganas, pero menos que tu meta.':'⛔ Espera: ahora perderías.'}<br>`:'')+`Precio mínimo para ganar ${fmt(t)}%: <b>${money(goal)}</b>${sell>=goal?' (el tuyo ya lo supera)':''}.</div>`}
-  if(ol.length>15)h+=`<small>Y ${ol.length-15} lotes más con ${qf(sum(ol.slice(15),l=>rem(l)))}.</small>`;
+  const ol=open();let lh='';for(const l of ol.slice(0,15)){const u=unit(l),r=rem(l),g=netOut(sell)-u,pc=g/u*100,goal=minOut(u,t);
+    lh+=`<div class="out"><b>${lab(l.id)}: ${qf(r)}</b> (te costó ${fmt(u)})<br>`+(sell?`${EMP()?'':`Ganas <b class="${g>0?'up':'dn'}">${fmt(pc)}%</b>: ${money(g)} por cada ${A}, ${money(g*r)} en el lote.<br>`}${pc>=t?'✅ Buen momento: cumple tu meta.':g>0?'🟡 Ganas, pero menos que tu meta.':'⛔ Espera: ahora perderías.'}<br>`:'')+`Precio mínimo para ganar ${fmt(t)}%: <b>${money(goal)}</b>${sell>=goal?' (el tuyo ya lo supera)':''}.</div>`}
+  if(ol.length>15)lh+=`<small>Y ${ol.length-15} lotes más con ${qf(sum(ol.slice(15),l=>rem(l)))}.</small>`;
+  if(ol.length){const tq=sum(ol,l=>rem(l)),au=sum(ol,l=>rem(l)*unit(l))/tq,ag=netOut(sell)-au,ap=ag/au*100,am=minOut(au,t);
+    h+=`<div class="out">Tienes <b>${qf(tq)}</b> a costo promedio <b>${fmt(au)}</b><br>Precio mínimo para ganar ${fmt(t)}%: <b>${money(am)}</b>`+(sell?`<br>${EMP()?'':`Con tu precio ganas <b class="${ag>0?'up':'dn'}">${fmt(ap)}%</b>, ${money(ag*tq)} en total. `}${ap>=t?'✅ Cumple tu meta.':ag>0?'🟡 Ganas, pero menos que tu meta.':'⛔ Espera: ahora perderías.'}`:'')+`</div><details class="when"><summary>Ver lotes (${ol.length})</summary>${lh}</details>`}
   $('calc').innerHTML=h||'<div class="out">Registra una compra y aquí verás a cuánto vender.</div>';
   if($('sell').classList.contains('on')||$('buy').classList.contains('on'))preview();
 }
@@ -251,7 +254,7 @@ function analysis(){
   const best=Object.entries(hours).sort((a,b)=>margin(b[1])-margin(a[1])).slice(0,3),busy=Object.entries(hours).sort((a,b)=>sum(b[1],x=>x.amt)-sum(a[1],x=>x.amt))[0];
   let q=0,h=0;real().forEach(s=>s.alloc.forEach(([i,u])=>{const l=B.lots.find(x=>x.id===i);if(l){q+=u;h+=u*(new Date(s.t)-new Date(l.t))/36e5}}));
   $('ana').innerHTML=[1,7,30].map(d=>`<div class="li">${d===1?'Hoy':d+' días'}: ${EMP()?'':`<b>${money(sum(since(d),profit))}</b> en `}${since(d).length} venta${since(d).length===1?'':'s'}</div>`).join('')+
-  (best.length&&!EMP()?`<div class="li">Mejores horas por ganancia:<br>${best.map(([k,a])=>`${k}:00, ${fmt(margin(a))}% (${a.length} venta${a.length===1?'':'s'})`).join('<br>')}</div><div class="li">Hora en que más vendes: ${busy[0]}:00</div><div class="li">Tardas en vender: ${fmt(h/q,1)} horas</div>${real().length<30?'<small>Con menos de 30 ventas, las horas son solo una pista.</small>':''}`:'<small>Registra ventas para ver tus mejores horas.</small>');
+  (best.length&&!EMP()?`<div class="li">Mejores horas por ganancia:<br>${best.map(([k,a])=>`${k}:00, ${fmt(margin(a))}% (${a.length} venta${a.length===1?'':'s'})`).join('<br>')}</div><div class="li">Hora en que más vendes: ${busy[0]}:00</div><div class="li">Tardas en vender: ${h/q>=48?fmt(h/q/24,1)+' días':fmt(h/q,1)+' horas'} en promedio</div>${real().length<30?'<small>Con menos de 30 ventas, las horas son solo una pista.</small>':''}`:'<small>Registra ventas para ver tus mejores horas.</small>');
 }
 function render(){if(window.extra)setTimeout(window.extra);
   const all=sum(B.sales,profit),out=Math.max(0,all)*(1-n(B.set.reinvest)/100),left=sum(B.lots,l=>rem(l));
@@ -260,7 +263,7 @@ function render(){if(window.extra)setTimeout(window.extra);
   const sel=$('sLot').value;
   $('sLot').innerHTML='<option value="FIFO">Automático</option>'+open(edit?.id).map(l=>`<option value="${l.id}">${lab(l.id)}: ${qf(rem(l,edit?.id))} a ${fmt(l.price)}</option>`).join('');
   if([...$('sLot').options].some(o=>o.value===sel))$('sLot').value=sel;
-  const all_=ops().reverse(),lim_=window.histN||150;$('list').innerHTML=all_.slice(0,lim_).map(x=>`<div class="li row"><div><b class="${x.buy?'up':'dn'}">${x.buy?(x.fund?'Recarga recibida':'Compra'):x.tr?'Recarga a empleado':'Venta'}</b> ${x.tr?'':lab(x.id)+' · '}${when(x.t)}${x.edited?' (editado)':''}<br><b>${qf(x.qty)}</b> · <b>${money(x.amt)}</b> <small style="display:inline">a ${fmt(x.price)}</small>${x.fq?'<br>Binance '+qf(x.fq):''}${x.buy||x.tr?'':`<br>${myPct()?`<b class="up">Tu comisión (${fmt(myPct(),0)}%): ${money(Math.max(0,profit(x))*myPct()/100)}</b>`:`Ganancia ${money(profit(x))}`}`}<small>${x.who?'👤 '+esc(x.who)+' · ':''}${x.bank&&bankName(x.bank)?'🏦 '+esc(bankName(x.bank))+' · ':''}${esc(x.note)}${x.ord&&!String(x.note||'').includes('Binance')?' · 🔗 Binance '+esc(String(x.ord).slice(-6)):''}</small></div><div>${EMP()&&(x.ord||x.fund)?'<small>🔒 '+(x.fund?'Recarga':'De Binance')+'</small>':`<button data-e="${x.id}">Editar</button> <button data-d="${x.id}">Borrar</button>`}</div></div>`).join('')||'<div class="vac">Todavía no hay operaciones.<button data-go="buy">Registrar mi primera compra</button></div>';
+  const all_=ops().reverse().filter(x=>!window.axHF||window.axHF(x)),lim_=window.histN||150;$('list').innerHTML=all_.slice(0,lim_).map(x=>`<div class="li row" data-op="${x.id}"><div><b class="${x.buy?'up':'dn'}">${x.buy?(x.fund?'Recarga recibida':'Compra'):x.tr?'Recarga a empleado':'Venta'}</b> ${x.tr?'':lab(x.id)+' · '}${when(x.t)}${x.edited?' (editado)':''}<br><b>${qf(x.qty)}</b> · <b>${money(x.amt)}</b> <small style="display:inline">a ${fmt(x.price)}</small>${x.fq?'<br>Binance '+qf(x.fq):''}${x.buy||x.tr?'':`<br>${myPct()?`<b class="up">Tu comisión (${fmt(myPct(),0)}%): ${money(Math.max(0,profit(x))*myPct()/100)}</b>`:`Ganancia ${money(profit(x))}`}`}<small>${x.who?'👤 '+esc(x.who)+' · ':''}${x.bank&&bankName(x.bank)?'🏦 '+esc(bankName(x.bank))+' · ':''}${esc(x.note)}${x.ord&&!String(x.note||'').includes('Binance')?' · 🔗 Binance '+esc(String(x.ord).slice(-6)):''}</small></div><div>${EMP()&&(x.ord||x.fund)?'<small>🔒 '+(x.fund?'Recarga':'De Binance')+'</small>':`<button type="button" class="dots" aria-label="Opciones">⋯</button><span class="dmenu" hidden><button data-e="${x.id}">Editar</button> <button data-d="${x.id}" class="dn">Borrar</button></span>`}</div></div>`).join('')||'<div class="vac">Todavía no hay operaciones.<button data-go="buy">Registrar mi primera compra</button></div>';
   if(all_.length>lim_)$('list').insertAdjacentHTML('beforeend',`<button data-more="1" class="go">Ver ${Math.min(150,all_.length-lim_)} más (quedan ${all_.length-lim_})</button>`);
   $('hsum').innerHTML=[['Total comprado',money(sum(B.lots,l=>l.qty*l.price))],['Total vendido',money(sum(real(),x=>x.amt))],['Ganancia total',`<span class="${all<0?'dn':'up'}">${money(all)}</span>`],['Operaciones',ops().length]].filter(([k])=>!EMP()||!/Ganancia/.test(k)).map(([k,v])=>`<div class="metric"><label>${k}</label><strong>${v}</strong></div>`).join('');
   wRender();calc();analysis();preview();draw();
@@ -489,8 +492,11 @@ function banks(d){
   const cell=(x,best,cls)=>x?`<td><b class="${cls}">${money(x.p)}</b>${x.p===best?' ⭐':''}<small>${x.u?`<a href="https://p2p.binance.com/es/advertiserDetail?advertiserNo=${encodeURIComponent(x.u)}" target="_blank" rel="noopener" style="color:#b7bdc6">${esc(x.who)} ↗</a>`:esc(x.who)} · mínimo ${fmt(x.min,0)} · ${x.n} anuncio${x.n===1?'':'s'}</small></td>`:'<td>—</td>';
   e.innerHTML=`<h2 style="margin-top:16px">Mejor tasa por banco</h2><div class="out">Compra más barato con <b>${top(C,bc)}</b> a <b class="up">${money(bc)}</b>.<br>Vende más caro con <b>${top(V,bv)}</b> a <b class="dn">${money(bv)}</b>.<br>Combinando los dos ${g>0?'ganas':'pierdes'} <b class="${g>0?'up':'dn'}">${money(Math.abs(g))}</b> por ${A} (${fmt(g/bc*100)}%), ${fee?'con':'antes de'} comisiones.</div><div style="overflow-x:auto"><table style="min-width:0"><tr><th>Banco</th><th>Compra ${A}</th><th>Venta ${A}</th></tr>${names.map(k=>`<tr><td><b>${esc(k)}</b></td>${cell(C[k],bc,'up')}${cell(V[k],bv,'dn')}</tr>`).join('')}</table></div><small>Según los anuncios de ahora. Revisa el mínimo de cada uno${F==='DOP'?' y que pasar dinero entre bancos puede costarte (0.15% o cargo)':''}.</small>`+(op.length?`<h2 style="margin-top:16px">Precio para quedar primero</h2><div style="overflow-x:auto"><table style="min-width:0"><tr><th>Banco</th><th>Publica compra</th><th>Publica venta</th><th>Neto</th></tr>${op.slice(0,6).map(x=>`<tr><td><b>${esc(x.k)}</b></td><td class="up">${fmt(x.b)}</td><td class="dn">${fmt(x.s)}</td><td><b class="${x.pc>=t?'up':x.pc>0?'':'dn'}">${fmt(x.pc)}%</b>${x.pc>=t?' ✅':''}</td></tr>`).join('')}</table></div><small>Un centavo mejor que el primer anuncio de cada banco, con tus comisiones. ✅ = pasa tu meta de ${fmt(t)}%. Si alguien cambia su precio, deja de ser el primero.</small>`:'');
 }
-const adList=d=>{const list=(t,cls,a,url)=>`<div class="out"><b class="${cls}">${t}</b>`+(a||[]).map(x=>{const who=x.u?`<a href="https://p2p.binance.com/es/advertiserDetail?advertiserNo=${encodeURIComponent(x.u)}" target="_blank" rel="noopener" style="color:#eaecef">${esc(x.n)} ↗</a>`:`<span>${esc(x.n)}</span>`;
-    return`<div class="li"><div class="row">${who}<b class="${cls}">${money(x.p)}</b></div><small>Límite ${fmt(x.min,0)} a ${fmt(x.max,0)} ${F} · Disponible ${qf(x.qty)}<br>${esc(x.pay)}${x.orders?` · ${x.orders} órdenes (${fmt(x.rate*100,1)}%)`:''}</small></div>`}).join('')+`<a href="${url}" target="_blank" rel="noopener" style="color:#f0b90b">Abrir en Binance ↗</a></div>`;
+const myNicks=()=>String(localStorage.ax_mynicks||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+const adList=d=>{const nk=myNicks(),isMe=x=>nk.includes(String(x.n||'').trim().toLowerCase());const list=(t,cls,a0,url)=>{const all=a0||[],mine=all.map((x,i)=>isMe(x)?i:-1).filter(i=>i>=0),a=all.map((x,i)=>({...x,pos:i+1})).filter((x,i)=>i<10||mine.includes(i));
+    const head=nk.length?`<div class="row"><small>${mine.length?'⭐ '+mine.map(i=>esc(all[i].n)+' va #'+(i+1)+' de '+all.length).join(' · '):'⭐ Ninguno de tus anuncios sale entre los primeros '+all.length}</small></div>`:'';
+    return`<div class="out"><b class="${cls}">${t}</b>`+head+a.map(x=>{const me=isMe(x),who=x.u?`<a href="https://p2p.binance.com/es/advertiserDetail?advertiserNo=${encodeURIComponent(x.u)}" target="_blank" rel="noopener" style="color:#eaecef">${esc(x.n)} ↗</a>`:`<span>${esc(x.n)}</span>`;
+    return`<div class="li"${me?' style="border:2px solid #f0b90b;border-radius:10px;background:rgba(240,185,11,.12);padding:6px"':''}><div class="row"><span>#${x.pos} ${me?'⭐ ':''}${who}</span><b class="${cls}">${money(x.p)}</b></div><small>Límite ${fmt(x.min,0)} a ${fmt(x.max,0)} ${F} · Disponible ${qf(x.qty)}<br>${esc(x.pay)}${x.orders?` · ${x.orders} órdenes (${fmt(x.rate*100,1)}%)`:''}</small></div>`}).join('')+`<a href="${url}" target="_blank" rel="noopener" style="color:#f0b90b">Abrir en Binance ↗</a></div>`};
   $('ads').innerHTML=d.buyAds?list('Aquí COMPRAS tus USDT (suplirte)','up',d.sellAds,`https://p2p.binance.com/trade/sell/${A}?fiat=${F}&payment=all-payments`)+list('Aquí VENDES a los usuarios','dn',d.buyAds,`https://p2p.binance.com/trade/all-payments/${A}?fiat=${F}`):''};
 let turn=0;
 async function p2p(){
@@ -631,8 +637,8 @@ async function api(path,method='GET',body){
   const r=await fetch('./api/'+path,{method,cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(L.ax_token||'')},body:body&&JSON.stringify(body)}),j=await r.json().catch(()=>({}));
   if(!r.ok)throw Object.assign(Error(j.error||'Error '+r.status),{code:r.status});return j;
 }
-el('more').insertAdjacentHTML('beforeend','<div class="panel"><h2>Tu cuenta</h2><div id="who"></div><div id="myCode" hidden></div><small id="cloud"></small><button class="go" id="out">Cerrar sesión</button></div>');
-const gate=m=>{el('gate').hidden=false;el('gMsg').textContent=m||''},status=t=>el('cloud').textContent=t;
+el('more').insertAdjacentHTML('beforeend','<div class="panel"><h2>Tu cuenta</h2><div id="who"></div><div id="myCode" hidden></div><label>Tus apodos de Binance (el tuyo y los de tu equipo, separados por coma)<input id="myNicks" placeholder="ApodoTuyo, ApodoEmpleado"></label><small>Se resaltan con ⭐ en la lista de anuncios, con su puesto.</small><small id="cloud"></small><button class="go" id="out">Cerrar sesión</button></div>');
+el('myNicks').value=localStorage.ax_mynicks||'';el('myNicks').onchange=e=>{localStorage.ax_mynicks=e.target.value;e.target.blur()};const gate=m=>{el('gate').hidden=false;el('gMsg').textContent=m||''},status=t=>el('cloud').textContent=t;
 let ready=false,busy=false;
 // v32: lo de la cuenta y lo de este celular se juntan; ya no se pisa ni se recarga la página.
 const snapOf=o=>JSON.stringify(Object.fromEntries(Object.keys(o).filter(mine).sort().map(k=>[k,o[k]])));
@@ -907,7 +913,7 @@ $('tList').onclick=async e=>{const d=e.target.dataset,emp=u=>T.team?.emps?.find(
 $('tHist').onclick=async e=>{const id=e.target.dataset.tu;if(!id)return;const why=prompt('¿Por qué lo anulas? Queda anotado en la auditoría y el empleado lo ve. Si era una recarga de tus USDT, vuelven a tus lotes.');if(why===null)return;
   if(await teamPost({op:'undo',id,note:why})){const s=B.sales.find(x=>x.fid===id);if(s){B.sales.splice(B.sales.indexOf(s),1);(B.del??={})[s.id]=Date.now();save()}}};
 
-async function loadTeam(){if(!T.me||T.me.boss)return;try{T.team=await api('team')}catch{}teamView();cards();loadAudit();
+window.axLoadTeam=()=>loadTeam();async function loadTeam(){if(!T.me||T.me.boss)return;try{T.team=await api('team')}catch{}teamView();cards();loadAudit();
   for(const e of T.team?.emps||[])if(e.bin&&!e.bin.broken&&Date.now()-(BIN.bal?.[e.user]?.ask||0)>12e4){(BIN.bal??={})[e.user]={ask:Date.now()};api('binance?bal=1&user='+encodeURIComponent(e.user)).then(r=>{BIN.bal[e.user]={...r,ask:Date.now()};teamView()}).catch(()=>{})}
   if(localStorage.ax_binauto!=='0')for(const e of T.team?.emps||[]){if(!e.bin||e.bin.broken||e.off)continue;let at=0;try{at=JSON.parse(e.data?.data?.['ax2_'+P]||'{}').imp?.at||0}catch{}if(Date.now()-at>5*6e4)importEmp(e,true)}}
 window.axMe=async()=>{try{T.me=await api('me')}catch{return}
@@ -1107,7 +1113,7 @@ function checks(e,b,s,funds,pays,owner){
   const blk=(AUD.log?.entries||[]).filter(x=>x.act==='bloqueado'&&x.d?.u===e.user);if(blk.length)ok(false,'Intentos de cambiar lo que vino de Binance',`${sum(blk,x=>x.d.n)} cambio(s) bloqueados y deshechos`);
   return out;
 }
-const ACT={cambios:'Cambio en sus operaciones',binance:'Órdenes traídas de Binance',bloqueado:'Cambio bloqueado (era de Binance o recarga)',recarga:'Recarga',entrega:'Entrega de pesos al dueño',pago:'Pago de comisión',anula:'Anulación',confirma:'Confirmó',reclama:'Reclamó',empleado:'Empleado nuevo',comision:'Cambio de comisión',nombre:'Cambio de nombre',clave_cuenta:'Nueva contraseña',cuenta:'Cuenta activada/desactivada',binance_clave:'Clave de Binance puesta',binance_quita:'Clave de Binance quitada'};
+const ACT={cambios:'Cambio en sus operaciones',binance:'Órdenes traídas de Binance',bloqueado:'Cambio bloqueado (era de Binance o recarga)',recarga:'Recarga',entrega:'Entrega de pesos al dueño',pago:'Pago de comisión',anula:'Anulación',confirma:'Confirmó',reclama:'Reclamó',empleado:'Empleado nuevo',comision:'Cambio de comisión',nombre:'Cambio de nombre',clave_cuenta:'Nueva contraseña',cuenta:'Cuenta activada/desactivada',binance_clave:'Clave de Binance puesta',binance_quita:'Clave de Binance quitada',deposito:'Subió comprobante de depósito',deposito_ok:'Depósito confirmado',deposito_no:'Depósito rechazado'};
 function aLine(x){const d=x.d||{},parts=[];
   if(d.cambios)parts.push(d.cambios.map(c=>`${{nueva:'+',cambio:'cambió',borrada:'borró'}[c.a]||c.a} ${c.k} ${qf(c.qty)}${c.amt?' · '+money(c.amt):''}${c.ord?' · Binance '+String(c.ord).slice(-6):''}${c.campos?' ('+c.campos.join(', ')+')':''}`).slice(0,4).join('; ')+(d.cambios.length>4?` y ${d.cambios.length-4} más`:''));
   if(x.act==='recarga')parts.push(d.kind==='usdt'?qf(d.qty)+' a '+fmt(d.cost):money(d.v));if(['entrega','pago'].includes(x.act))parts.push(money(d.v));
@@ -1148,4 +1154,243 @@ document.addEventListener('click',async ev=>{const t=ev.target,d=t.dataset||{};
 const R=render;render=function(){R();try{clients();cards();const emp=!!T.me?.boss;$('img').hidden=emp;$('own').closest('.panel').hidden=emp;if(emp)mine();audView()}catch(e){console.error(e)}};
 render();
 })();
-</script></body></html>
+</script><script>
+// v35: Tus velas y recomendaciones con TUS operaciones (compras y ventas reales, no el mercado).
+(()=>{'use strict';
+const g=i=>document.getElementById(i),DAYS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const hr=i=>(i%12||12)+(i<12?' AM':' PM'),pc=v=>{v=Math.round(v*100)/100;return(v>0?'+':v<0?'−':'')+fmt(Math.abs(v))+'%'},TS=t=>Math.floor(t/1000-new Date(t).getTimezoneOffset()*60);
+g('mCmp').closest('.panel').insertAdjacentHTML('afterend',`<div class="panel" id="oP"><h2>Tus velas (solo tus operaciones)</h2>
+<div class="row oSel"><select id="oWho" hidden></select><select id="oType"><option value="b">Tus compras</option><option value="s">Tus ventas</option><option value="a">Compras y ventas</option><option value="m">Tu ganancia</option></select><select id="oTf"><option value="3600">Por hora</option><option value="86400" selected>Por día</option><option value="604800">Por semana</option><option value="m">Por mes</option></select></div>
+<div id="oc" style="height:300px;margin-top:10px"></div><div id="oTip" class="out" style="font-size:12px;margin-top:8px">Toca una vela para ver el detalle.</div><small id="oNote"></small></div>
+<div class="panel" id="oR"><h2>Recomendaciones con tus operaciones</h2><div id="oRec"></div></div>
+<div class="panel" id="oM"><h2>Tu margen real por día y por mes</h2><div id="oMon"></div><div id="oDay"></div></div>`);
+document.head.insertAdjacentHTML('beforeend','<style>.oSel select{flex:1 1 150px;min-width:0}#oc{touch-action:pan-y}#oP,#oR,#oM{align-self:start}@media(min-width:900px){#oP{grid-column:1/-1}#oP #oc{height:380px!important}}</style>');
+const emp=()=>!!window.AXT?.me?.boss,team=()=>{const T=window.AXT;return T?.me&&!T.me.boss?(T.team?.emps||[]):[]};
+const bookOf=raw=>{try{const b=typeof raw==='string'?JSON.parse(raw):raw;return b&&Array.isArray(b.lots)&&Array.isArray(b.sales)?b:{lots:[],sales:[]}}catch{return{lots:[],sales:[]}}};
+// Cada compra y venta real. No cuenta recargas recibidas (fund) ni recargas a empleados (tr).
+function opsOf(b,name,pct){const lm=new Map(b.lots.map(l=>[l.id,l])),u=l=>l.price+(l.fee||0)/l.qty,o=[];
+  for(const l of b.lots){const t=Date.parse(l.t);if(l.fund||!(l.qty>0)||!(l.price>0)||isNaN(t))continue;o.push({t,buy:1,q:+l.qty,p:+l.price,amt:l.qty*l.price,who:name})}
+  for(const s of b.sales){const t=Date.parse(s.t);if(s.tr||!(s.price>0)||isNaN(t))continue;const q=+s.qty||s.amt/s.price;let c=0,aq=0;
+    for(const[i,x]of s.alloc||[]){const l=lm.get(i);if(l){c+=x*u(l);aq+=x}}
+    let gn=null;if(c>0&&aq>=q+(+s.feeQ||0)-1e-6){gn=s.amt-(s.fee||0)-c;if(pct)gn-=Math.max(0,gn)*pct/100}
+    o.push({t,buy:0,q,p:+s.price,amt:+s.amt||q*s.price,g:gn,c,who:name})}
+  return o}
+function ops(){const w=g('oWho').value||'me',T=team(),out=[];
+  if(w==='me'||w==='all')out.push(...opsOf(B,'Yo',0));
+  for(const e of T)if(w==='all'||w==='e:'+e.user)out.push(...opsOf(bookOf(e.data?.data?.['ax2_'+P]),e.name||e.user,+e.pct||0));
+  return out.sort((a,b)=>a.t-b.t)}
+const key=(t,tf)=>{const d=new Date(t);if(tf==='m')return new Date(d.getFullYear(),d.getMonth(),1).getTime();
+  if(tf==='604800'){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-(x.getDay()+6)%7);return x.getTime()}
+  if(tf==='86400')return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();return new Date(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours()).getTime()};
+const label=(t,tf)=>{const d=new Date(t);if(tf==='m')return MES[d.getMonth()]+' '+d.getFullYear();const s=d.toLocaleDateString('es-DO',{day:'2-digit',month:'2-digit',year:'2-digit'});return tf==='3600'?s+' '+hr(d.getHours()):tf==='604800'?'semana del '+s:DAYS[d.getDay()]+' '+s};
+let ch,S={},BK=new Map(),TF='86400',TY='b',VIEW='';
+function chart(){if(ch)return;ch=LightweightCharts.createChart(g('oc'),{autoSize:true,layout:{background:{color:'#181a20'},textColor:'#848e9c'},grid:{vertLines:{color:'#23282f'},horzLines:{color:'#23282f'}},timeScale:{timeVisible:true},rightPriceScale:{scaleMargins:{top:.08,bottom:.25}}});
+  S.k=ch.addCandlestickSeries({upColor:'#0ecb81',downColor:'#f6465d',wickUpColor:'#0ecb81',wickDownColor:'#f6465d',borderVisible:false});
+  S.b=ch.addLineSeries({color:'#0ecb81',lineWidth:2});S.s=ch.addLineSeries({color:'#f6465d',lineWidth:2});
+  S.m=ch.addHistogramSeries({priceFormat:{type:'price',precision:2,minMove:.01}});
+  S.v=ch.addHistogramSeries({priceScaleId:'vol',priceFormat:{type:'volume'},color:'#f0b90b55'});ch.priceScale('vol').applyOptions({scaleMargins:{top:.8,bottom:0}});
+  ch.subscribeCrosshairMove(p=>{const x=p?.time&&BK.get(p.time);if(x)tip(x)})}
+function tip(x){const part=(n,o,buy)=>o?`<b class="${buy?'up':'dn'}">${n}</b>: ${o.n} · ${qf(o.q)} · medio ${fmt(o.avg)} · abre ${fmt(o.open)} · alto ${fmt(o.high)} · bajo ${fmt(o.low)} · cierra ${fmt(o.close)}<br>`:'';
+  g('oTip').innerHTML=`<b>${label(x.k,TF)}</b><br>`+part('Compras',x.b,1)+part('Ventas',x.s,0)+(x.gc>0&&!emp()?`Ganancia: <b class="${x.g>=0?'up':'dn'}">${money(x.g)}</b> (margen ${pc(x.g/x.gc*100)})`:'')}
+function buckets(o,tf){const m=new Map(),add=(k,side,r)=>{const x=k[side]??={n:0,q:0,v:0,open:r.p,high:r.p,low:r.p,close:r.p};x.n++;x.q+=r.q;x.v+=r.q*r.p;x.high=Math.max(x.high,r.p);x.low=Math.min(x.low,r.p);x.close=r.p;x.avg=x.v/x.q};
+  for(const r of o){const k=key(r.t,tf),x=m.get(k)??(m.set(k,{k,g:0,gc:0}),m.get(k));add(x,r.buy?'b':'s',r);if(!r.buy&&r.g!=null){x.g+=r.g;x.gc+=r.c}}
+  return[...m.values()].sort((a,b)=>a.k-b.k)}
+function draw(o){chart();const bs=buckets(o,TF),side=TY==='s'?'s':'b';BK=new Map(bs.map(x=>[TS(x.k),x]));
+  const K=TY==='b'||TY==='s'?bs.filter(x=>x[side]).map(x=>({time:TS(x.k),open:x[side].open,high:x[side].high,low:x[side].low,close:x[side].close})):[];
+  S.k.setData(K);S.b.setData(TY==='a'?bs.filter(x=>x.b).map(x=>({time:TS(x.k),value:x.b.avg})):[]);S.s.setData(TY==='a'?bs.filter(x=>x.s).map(x=>({time:TS(x.k),value:x.s.avg})):[]);
+  S.m.setData(TY==='m'?bs.filter(x=>x.gc>0).map(x=>({time:TS(x.k),value:+x.g.toFixed(2),color:x.g>=0?'#0ecb81':'#f6465d'})):[]);
+  S.v.setData(TY==='m'?[]:bs.filter(x=>TY==='a'?x.b||x.s:x[side]).map(x=>({time:TS(x.k),value:TY==='a'?(x.b?.q||0)+(x.s?.q||0):x[side].q,color:TY==='a'?'#f0b90b55':side==='b'?'#0ecb8155':'#f6465d55'})));
+  const hi=K.reduce((a,x)=>!a||x.high>a.high?x:a,null),lo=K.reduce((a,x)=>!a||x.low<a.low?x:a,null);
+  S.k.setMarkers(K.length?[{time:hi.time,position:'aboveBar',shape:'circle',size:.5,color:'#eaecef',text:fmt(hi.high)},{time:lo.time,position:'belowBar',shape:'circle',size:.5,color:'#eaecef',text:fmt(lo.low)}].sort((a,b)=>a.time-b.time):[]);
+  const n=TY==='m'?bs.filter(x=>x.gc>0).length:TY==='a'?bs.length:K.length,v=VIEW!==g('oWho').value+TY+TF+P;if(v&&n){ch.timeScale().setVisibleLogicalRange({from:Math.max(-1,n-60),to:n+2});VIEW=g('oWho').value+TY+TF+P}
+  const nb=o.filter(r=>r.buy).length,ns=o.length-nb,miss=o.filter(r=>!r.buy&&r.g==null).length;
+  g('oNote').textContent=o.length?`Desde el ${when(o[0].t)}: ${nb} compras y ${ns} ventas. Cada vela junta tus operaciones de ese periodo; las barras de abajo son la cantidad de ${A}.`+(miss&&!emp()?` ${miss} venta${miss===1?'':'s'} sin costo completo no entra${miss===1?'':'n'} en la ganancia.`:'')+((g('oWho').value||'me')!=='me'&&!emp()?' Ventas de empleados: ganancia después de su comisión.':''):`Aquí salen tus velas cuando registres o traigas de Binance tus compras y ventas de ${P}.`;
+  if(bs.length)tip(bs.at(-1));else g('oTip').textContent='Toca una vela para ver el detalle.'}
+// Cada precio contra el promedio de tus operaciones del mismo lado en ±3.5 días (la subida del dólar no engaña).
+function rel(o){const W=3.5*864e5,out=[];let a=0,z=0,q=0,v=0;
+  for(let j=0;j<o.length;j++){while(z<o.length&&o[z].t<=o[j].t+W){q+=o[z].q;v+=o[z].q*o[z].p;z++}while(o[a].t<o[j].t-W){q-=o[a].q;v-=o[a].q*o[a].p;a++}
+    if(z-a>=2&&q>0)out.push({...o[j],r:(o[j].p/(v/q)-1)*100})}return out}
+function group(list,f,N){const G=[...Array(N)].map(()=>({q:0,r:0,n:0,d:new Set()}));for(const x of list){const o=G[f(x)];o.q+=x.q;o.r+=x.q*x.r;o.n++;o.d.add(new Date(x.t).toDateString())}return G.map((o,i)=>o.n?{i,n:o.n,days:o.d.size,r:o.r/o.q}:null)}
+function margins(sales,f,N){const G=[...Array(N)].map(()=>({g:0,c:0,n:0}));for(const x of sales)if(x.g!=null){const o=G[f(x)];o.g+=x.g;o.c+=x.c;o.n++}return G.map((o,i)=>o.c>0?{i,n:o.n,m:o.g/o.c*100,g:o.g}:null)}
+const PARTS=['del 1 al 5','del 6 al 10','del 11 al 15','del 16 al 20','del 21 al 25','del 26 al fin'],part=x=>Math.min(5,Math.floor((new Date(x.t).getDate()-1)/5)),wd=x=>new Date(x.t).getDay(),hh=x=>new Date(x.t).getHours();
+function recs(o){const E=emp(),bu=rel(o.filter(r=>r.buy)),se=rel(o.filter(r=>!r.buy)),days=new Set(o.map(r=>new Date(r.t).toDateString())).size,weeks=Math.ceil((o.length?o.at(-1).t-o[0].t:0)/(7*864e5));
+  const need=E?se.length>=8&&days>=5:(bu.length>=8||se.length>=8)&&days>=5;
+  if(!need)return g('oRec').innerHTML=`<small>Reuniendo datos: ${o.filter(r=>r.buy).length} compras y ${o.filter(r=>!r.buy).length} ventas en ${days} día(s). Hacen falta al menos 8 de un lado en 5 días distintos.</small>`;
+  const best=(G,d,min=3)=>G.filter(x=>x&&x.n>=min).sort((a,b)=>d*(a.r-b.r)),top=(G,d,f)=>best(G,d,2).slice(0,3).map(x=>`${f(x.i)} (${pc(x.r)})`).join(', ')||'—';
+  const bW=group(bu,wd,7),sW=group(se,wd,7),bH=group(bu,hh,24),sH=group(se,hh,24),bP=group(bu,part,6),sP=group(se,part,6),mW=margins(se,wd,7),mH=margins(se,hh,24),cf=days<14?['pocos datos todavía','dn']:days<42?['confianza media','']:['buena confianza','up'],pre=`<div style="margin-top:8px"><b class="${cf[1]}">${cf[0]}</b>: basado en ${bu.length} compras y ${se.length} ventas en ${days} días.</div>`;
+  const L=[];const b1=best(bW,1)[0],s1=best(sW,-1)[0],bp=best(bP,1)[0],sp=best(sP,-1)[0],mw=E?null:mW.filter(x=>x&&x.n>=3).sort((a,b)=>b.m-a.m)[0];
+  if(!E&&bu.length>=8)L.push(`Compras más barato: <b>${b1?DAYS[b1.i]:'—'}</b>${b1?' ('+pc(b1.r)+')':''}, a las <b>${top(bH,1,hr)}</b>`);
+  if(se.length>=8)L.push(`Vendes más caro: <b>${s1?DAYS[s1.i]:'—'}</b>${s1?' ('+pc(s1.r)+')':''}, a las <b>${top(sH,-1,hr)}</b>`);
+  if(bp&&!E)L.push(`Días del mes para comprar: <b>${PARTS[bp.i]}</b> (${pc(bp.r)})`);if(sp)L.push(`Días del mes para vender: <b>${PARTS[sp.i]}</b> (${pc(sp.r)})`);
+  if(mw)L.push(`Tus ventas dejan más margen el <b>${DAYS[mw.i]}</b> (${fmt(mw.m)}%)`);
+  const row=i=>{const b=bW[i],s=sW[i],m=mW[i];return b||s?`<div class="li"><b>${DAYS[i]}</b>: ${E?'':`compras ${b?pc(b.r)+' <small style="display:inline">('+b.n+')</small>':'—'}, `}ventas ${s?pc(s.r)+' <small style="display:inline">('+s.n+')</small>':'—'}${!E&&m?`, margen <b class="${m.m>=0?'up':'dn'}">${fmt(m.m)}%</b>`:''}</div>`:''};
+  const hm=E?sH.map(x=>x&&{i:x.i,v:x.r}):mH.map(x=>x&&{i:x.i,v:x.m}),ok=hm.filter(Boolean),lo=Math.min(...ok.map(x=>x.v)),hi=Math.max(...ok.map(x=>x.v));
+  g('oRec').innerHTML=`<div class="out">${L.join('<br>')}${pre}</div>`+[1,2,3,4,5,6,0].map(row).join('')+
+    (ok.length?`<div class="hgrid">${[...Array(24)].map((_,i)=>{const x=hm[i];return`<div style="background:rgba(14,203,129,${x?(.08+.6*(x.v-lo)/((hi-lo)||1)).toFixed(2):0})" title="${hr(i)}"><b>${hr(i)}</b><small>${x?(E?pc(x.v):fmt(x.v)+'%'):'—'}</small></div>`}).join('')}</div><small>${E?'Cada hora: qué tan caro vendiste comparado con tu semana. Más verde: más caro.':'Cada hora: margen promedio de tus ventas. Más verde: más margen.'}</small>`:'')+
+    `<small>Mientras más días, más confiable: con menos de 2 semanas son pocos datos, de 2 a 6 semanas es confianza media y desde 6 semanas cada día de la semana ya se repitió varias veces. El % compara cada precio con el promedio de tus operaciones de esa misma semana, así la subida o bajada del dólar no engaña. Compras: menos es mejor. Ventas: más es mejor. Entre paréntesis, cuántas operaciones. Sale de lo que ya hiciste; no garantiza el precio futuro.</small>`}
+function marg(o){if(emp()){g('oM').hidden=true;return}g('oM').hidden=false;const se=o.filter(r=>!r.buy&&r.g!=null);
+  if(!se.length){g('oMon').innerHTML='<small>Aquí sale tu ganancia real cuando tengas ventas con su costo completo.</small>';g('oDay').innerHTML='';return}
+  const by=f=>{const m=new Map();for(const r of o){const k=f(r.t),x=m.get(k)??(m.set(k,{k,n:0,q:0,bq:0,g:0,c:0}),m.get(k));if(r.buy)x.bq+=r.q;else{x.n++;x.q+=r.q;if(r.g!=null){x.g+=r.g;x.c+=r.c}}}return[...m.values()].sort((a,b)=>b.k-a.k)};
+  const M=by(t=>key(t,'m')),D=by(t=>key(t,'86400')).filter(x=>x.n).slice(0,14),bm=[...M].filter(x=>x.c>0).sort((a,b)=>b.g-a.g)[0],mm=x=>x.c>0?fmt(x.g/x.c*100)+'%':'—';
+  const nm=M.filter(x=>x.c>0).length,mc=nm<3?['pocos meses para comparar','dn']:nm<6?['confianza media','']:['buena confianza','up'];g('oMon').innerHTML=`<div class="out">Mejor mes: <b>${label(bm.k,'m')}</b>, ganancia <b class="up">${money(bm.g)}</b> (margen ${mm(bm)})<div style="margin-top:6px"><b class="${mc[1]}">${mc[0]}</b>: ${nm} mes${nm===1?'':'es'} con ventas. Para comparar meses sirve más desde 3 meses.</div></div><h3 style="font-size:13px;color:#f0b90b;margin:12px 0 0">Por mes</h3>`+
+    M.map((x,i)=>{const p=M[i+1],d=p&&p.c>0&&x.c>0?x.g-p.g:null;return`<div class="li"><div class="row"><b>${label(x.k,'m')}</b><b class="${x.g>=0?'up':'dn'}">${money(x.g)}</b></div><small>${x.n} ventas · vendiste ${qf(x.q)} · compraste ${qf(x.bq)} · margen ${mm(x)}${d==null?'':` · <span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${money(Math.abs(d))} vs ${MES[new Date(p.k).getMonth()]}</span>`}</small></div>`}).join('')+
+    `<h3 style="font-size:13px;color:#f0b90b;margin:12px 0 0">Últimos días con ventas</h3>`;
+  g('oDay').innerHTML=D.map(x=>`<div class="li"><div class="row"><span>${label(x.k,'86400')}</span><b class="${x.g>=0?'up':'dn'}">${money(x.g)}</b></div><small>${x.n} ventas · ${qf(x.q)} · margen ${mm(x)}</small></div>`).join('')+'<small>Ganancia = lo cobrado − cargos − lo que te costaron esos '+A+' (igual que en Historial).</small>'}
+function who(){const s=g('oWho'),T=team(),v=s.value||'me',opts=T.length?[['me','Solo yo'],['all','Yo y mi equipo'],...T.map(e=>['e:'+e.user,e.name||e.user])]:[];
+  const html=opts.map(([k,n])=>`<option value="${esc(k)}">${esc(n)}</option>`).join('');if(s.dataset.h!==html){s.innerHTML=html;s.dataset.h=html;s.value=opts.some(x=>x[0]===v)?v:'me'}s.hidden=!T.length;
+  if(emp()&&g('oType').options.length>1)g('oType').innerHTML='<option value="s">Tus ventas</option>'}
+let last='';function run(force){if(!g('mkt').classList.contains('on')||!g('oc').offsetWidth)return;who();TF=g('oTf').value;TY=g('oType').value;
+  const stamp=[REV,P,g('oWho').value,TY,TF,team().map(e=>(e.data?.data?.['ax2_'+P]||'').length).join()].join('|');if(!force&&stamp===last)return;last=stamp;
+  try{const o=ops();draw(o);recs(o);marg(o)}catch(e){console.error(e)}}
+for(const i of['oWho','oType','oTf'])g(i).onchange=()=>{VIEW='';run(true)};
+document.querySelector('[data-t=mkt]').addEventListener('click',()=>setTimeout(()=>{VIEW='';run(true)},120));
+const R0=render;render=function(){R0.apply(this,arguments);run(false)};
+})();
+</script>
+<script>
+// v35: leer un comprobante (foto o captura) y rellenar la compra o la venta. Tú revisas y guardas.
+(()=>{'use strict';
+const g=i=>document.getElementById(i),TJS='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const BANKS=[['Banreservas',/ban\s*reservas|banco de reservas|reservas/i],['Popular',/popular/i],['BHD',/bhd|le[oó]n/i],['Scotiabank',/scotia/i],['Banesco',/banesco/i],['Santa Cruz',/santa\s*cruz/i],['Promerica',/promerica/i],['Vimenca',/vimenca/i],['Caribe',/banco caribe|\bcaribe\b/i],['Lafise',/lafise/i],['Ademi',/ademi/i],['APAP',/apap|asociaci[oó]n popular/i],['Cibao',/asociaci[oó]n cibao|\bcibao\b/i],['BDI',/\bbdi\b/i],['López de Haro',/l[oó]pez de haro/i],['Qik',/\bqik\b/i],['Binance',/binance/i]];
+const MES={ene:1,feb:2,mar:3,abr:4,may:5,jun:6,jul:7,ago:8,sep:9,set:9,oct:10,nov:11,dic:12,jan:1,apr:4,aug:8,dec:12};
+const num=s=>{s=String(s).replace(/\s/g,'');const c=s.lastIndexOf(','),d=s.lastIndexOf('.');if(c>d){s=/,\d{2}$/.test(s)?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'')}else s=s.replace(/,/g,'');return parseFloat(s)};
+const MONEY=/(?:RD\s?\$|DOP|\$)?\s*(\d{1,3}(?:[.,\s]\d{3})+(?:[.,]\d{1,2})?|\d+[.,]\d{2})\b/g;
+// Lee el texto del comprobante. Devuelve solo lo que encontró; lo demás queda vacío.
+function parse(txt){const lines=txt.split(/\n+/).map(s=>s.trim()).filter(Boolean),out={};
+  const amts=[];lines.forEach((l,i)=>{if(/usdt|usdc|btc/i.test(l))return;for(const m of l.matchAll(MONEY)){const v=num(m[1]);if(!(v>0))continue;const k=(l+' '+(lines[i-1]||'')).toLowerCase();
+    amts.push({v,main:/monto|total|importe|valor|transferid|enviad|pagad|recibid|cantidad|d[eé]bito|cr[eé]dito/.test(l.toLowerCase())||/monto|total|importe|valor/.test((lines[i-1]||'').toLowerCase()),fee:/comisi[oó]n|cargo|impuesto|itbis|0[.,]15\s*%|dgii/.test(k),cur:/rd\s?\$|dop|\$/i.test(m[0]),bal:/saldo|disponible|balance|l[ií]mite/.test(k)})}});
+  const ok=amts.filter(a=>!a.fee&&!a.bal),pick=ok.find(a=>a.main&&a.cur)||ok.find(a=>a.main)||ok.filter(a=>a.cur).sort((a,b)=>b.v-a.v)[0]||ok.sort((a,b)=>b.v-a.v)[0];
+  if(pick)out.amt=pick.v;const fee=amts.find(a=>a.fee&&(!out.amt||a.v<out.amt*.05));if(fee)out.fee=fee.v;
+  const q=txt.match(/(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,8})?|\d+(?:[.,]\d+)?)\s*USDT/i);if(q){const v=num(q[1]);if(v>0)out.qty=v}
+  const pr=txt.match(/precio[^\d\n]{0,20}(\d{2,3}[.,]\d{1,4})/i);if(pr)out.price=num(pr[1]);else if(out.qty&&out.amt&&out.amt/out.qty>5)out.price=+(out.amt/out.qty).toFixed(3);
+  let d=null,m;const t=txt.match(/(\d{1,2})[:h](\d{2})(?::\d{2})?\s*([ap])\.?\s*m\.?/i)||txt.match(/\b([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?\b/);
+  if(m=txt.match(/\b(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})\b/))d=[+m[1],+m[2],+m[3]];
+  else if(m=txt.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})\b/))d=[+m[3]<100?2000+ +m[3]:+m[3],+m[2],+m[1]];
+  else if(m=txt.match(/\b(\d{1,2})\s*(?:de\s*)?([a-záé]{3})[a-záé]*\.?\s*(?:de\s*|del\s*)?(\d{4})\b/i)){const mo=MES[m[2].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')];if(mo)d=[+m[3],mo,+m[1]]}
+  if(d&&d[1]>=1&&d[1]<=12&&d[2]>=1&&d[2]<=31){let h=t?+t[1]:12,mi=t?+t[2]:0;if(t&&t[3]){h%=12;if(/p/i.test(t[3]))h+=12}const x=new Date(d[0],d[1]-1,d[2],h,mi);if(!isNaN(x)&&x<=Date.now()+864e5&&x>Date.now()-400*864e5)out.date=x}
+  for(const[n,r]of BANKS)if(r.test(txt)){out.bank=n;break}
+  for(const m of txt.matchAll(/(?:referencia|ref\.?|confirmaci[oó]n|comprobante|transacci[oó]n|n[uú]mero|no\.)\s*(?:de\s*[\wáéíóú]+\s*)?[:#]?\s*([A-Z0-9-]{6,})/gi))if(/\d/.test(m[1])){out.ref=m[1];break}
+  return out}
+window.axParseRecibo=parse;
+const loadT=()=>window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=TJS;s.onload=ok;s.onerror=()=>no(new Error('No se pudo bajar el lector. Revisa tu internet.'));document.head.appendChild(s)});
+const loc=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16);
+const set=(id,v)=>{const e=g(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))};
+function fill(k,r){const F=[],bankSel=g(k+'Bank');
+  if(r.amt){set(k+'Mode','f');set(k+'Amt',+r.amt.toFixed(2));F.push(['Monto',money(r.amt)])}else if(r.qty){set(k+'Mode','a');set(k+'Amt',r.qty);F.push(['Cantidad',qf(r.qty)])}
+  if(r.price&&r.price>0){set(k+'Price',r.price);F.push(['Precio',fmt(r.price,3)])}
+  if(r.date){set(k+'Date',loc(r.date));{let d=g(k+'Date').closest('details');while(d){d.open=true;d=d.parentElement.closest('details')}}F.push(['Fecha',when(r.date)])}
+  if(r.bank){const o=[...bankSel.options].find(o=>o.value&&(o.textContent.toLowerCase().includes(r.bank.toLowerCase())||r.bank.toLowerCase().includes(o.textContent.trim().toLowerCase().split(' ')[0])));
+    if(o){set(k+'Bank',o.value);F.push(['Banco',esc(o.textContent.split(' · ')[0])])}else F.push(['Banco',r.bank+' (no está en tus Carteras, elígelo tú)'])}
+  if(r.ref){const nt=g(k+'Note');if(!nt.value.includes(r.ref))set(k+'Note',(nt.value?nt.value+' · ':'')+'Comprobante '+r.ref);F.push(['Referencia',esc(r.ref)])}
+  if(r.fee){set(k+'Fee',r.fee);F.push(n(g(k+'Fee').value)===r.fee?['Cargo',money(r.fee)]:['Cargo en el comprobante',money(r.fee)+' (la app usa tu comisión guardada)'])}
+  return F}
+function box(k){g(k+'Title').insertAdjacentHTML('afterend',`<div class="rcBox" style="margin:8px 0 4px"><input type="file" accept="image/*" id="${k}Rc" hidden><button type="button" class="go" id="${k}RcB" style="background:none;border:1px solid #f0b90b;color:#f0b90b">📷 Leer comprobante</button><div id="${k}RcO"></div></div>`);
+  g(k+'RcB').onclick=()=>g(k+'Rc').click();
+  g(k+'Rc').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const o=g(k+'RcO'),b=g(k+'RcB');b.disabled=true;
+    o.innerHTML='<div class="out"><small>Leyendo el comprobante en tu celular… la primera vez baja el lector (unos 5 MB).</small></div>';
+    try{await loadT();const res=await Tesseract.recognize(f,'spa',{logger:m=>{if(m.status==='recognizing text')o.innerHTML=`<div class="out"><small>Leyendo… ${Math.round(m.progress*100)}%</small></div>`}});
+      const r=parse(res.data.text||''),F=fill(k,r);
+      o.innerHTML=F.length?`<div class="out"><b>Leí esto del comprobante</b>${F.map(([a,v])=>`<div class="row"><span>${a}</span><b>${v}</b></div>`).join('')}<small>Revisa cada dato y corrige lo que esté mal. No se guarda nada hasta que toques "${k==='b'?'Guardar compra':'Guardar venta'}". ${r.amt&&!r.price?'Pon el precio por 1 '+A+'.':''}</small></div>`:'<div class="out dn">No pude leer el monto ni la fecha. Prueba con una captura más clara o escríbelo a mano.</div>'}
+    catch(err){o.innerHTML=`<div class="out dn">${esc(err.message||'No se pudo leer.')}</div>`}finally{b.disabled=false}}}
+box('b');box('s');
+window.axReadRecibo=async(f,log)=>{await loadT();const res=await Tesseract.recognize(f,'spa',{logger:m=>{if(log&&m.status==='recognizing text')log(m.progress)}});return parse(res.data.text||'')};
+})();
+</script>
+<script>
+// v35: revisión completa (orden, botones y pantallas más claros) + depósitos de empleados con comprobante.
+(()=>{'use strict';
+const g=i=>document.getElementById(i),h2of=p=>p.querySelector(':scope>h2,:scope>.row>h2'),panel=t=>[...document.querySelectorAll('.panel')].find(p=>h2of(p)?.textContent.trim().startsWith(t)),S=(a,f)=>a.reduce((t,x)=>t+f(x),0),LS=localStorage;
+document.head.insertAdjacentHTML('beforeend',`<style>.axChips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;grid-column:1/-1}.axChips button{min-height:0;padding:8px 14px;border-radius:999px;background:#1e2329;border:1px solid #474d57;color:#eaecef;font-size:13px;width:auto}.axChips button.on{background:#f0b90b;color:#111;border-color:#f0b90b;font-weight:700}
+.axOff{display:none!important}.fold>h2{cursor:pointer}.fold>h2::after{content:' ▸';color:#848e9c}.fold.open>h2::after{content:' ▾'}.fold:not(.open)>:not(h2){display:none!important}
+.dots{min-height:0;padding:2px 12px;font-size:18px;line-height:1.2}.dmenu:not([hidden]){display:inline-flex;gap:6px;margin-left:6px}[data-op]>div:first-child{cursor:pointer}.opd{margin-top:8px;font-size:13px}.opd .row{padding:3px 0;border-bottom:1px dashed #2b3139}
+.axMore>summary{padding:10px 0;color:#f0b90b}.dep{margin-top:10px}.dep img{max-width:100%;border-radius:10px;margin-top:8px;border:1px solid #2b3139}.dep .row button{min-height:0;padding:6px 10px}
+@media(min-width:900px){#mkt .mwide{grid-column:1/-1}}</style>`);
+
+// 1. Inicio: los resúmenes arriba.
+g('home').prepend(g('cards'));
+// 3. Calculadora cerrada hasta que la toques.
+{const k=g('kB').closest('.panel');k.classList.add('fold');if(LS.ax_kopen==='1')k.classList.add('open');h2of(k).onclick=()=>{k.classList.toggle('open');LS.ax_kopen=k.classList.contains('open')?'1':'0'}}
+
+// 10 + 4. Análisis pasa a Mercado → "Mis números"; Mercado con dos botones.
+const mkt=g('mkt'),ana=g('ana').closest('.panel');g('oM').after(ana);
+const MINE=[g('oP'),g('oR'),g('oM'),ana];mkt.querySelector('.panel').classList.add('mwide');
+mkt.insertAdjacentHTML('afterbegin','<div class="axChips" id="mChips"><button type="button" data-mv="m">📈 Mercado</button><button type="button" data-mv="n">📊 Mis números</button></div>');
+function mView(v){LS.ax_mview=v;for(const p of mkt.querySelectorAll(':scope>.panel'))p.classList.toggle('axOff',(v==='n')!==MINE.includes(p));
+  for(const b of g('mChips').children)b.classList.toggle('on',b.dataset.mv===v);if(v==='n')setTimeout(()=>g('oTf').dispatchEvent(new Event('change')),120)}
+g('mChips').onclick=e=>{const v=e.target.dataset.mv;if(v)mView(v)};mView(LS.ax_mview==='n'?'n':'m');
+
+// 7. Avisos en su propio bloque.
+{const c=g('who').closest('.panel');c.insertAdjacentHTML('beforebegin','<div class="panel" id="avP"><h2>Avisos</h2><div id="avB"></div></div>');
+  g('avB').append(g('near').closest('label'),g('oppOn').closest('label'),g('test'))}
+
+// 5. Más: menú de botones arriba.
+const more=g('more'),GR=[['Todo'],['Binance','Importar de Binance'],['Equipo','Mi equipo','Mi trabajo'],['Clientes','Clientes'],['Reportes','Reportes'],['Comisión','Mi comisión'],['Ajustes','Ajustes'],['Avisos','Avisos'],['Cuenta','Tu cuenta']];
+more.insertAdjacentHTML('afterbegin','<div class="axChips" id="xChips"></div>');
+function xView(v){LS.ax_more=v;const gr=GR.find(x=>x[0]===v)||GR[0];
+  for(const p of more.querySelectorAll(':scope>.panel')){const t=h2of(p)?.textContent.trim()||'';p.classList.toggle('axOff',v!=='Todo'&&!gr.slice(1).some(x=>t.startsWith(x)))}
+  g('xChips').innerHTML=GR.filter(x=>x[0]==='Todo'||x.slice(1).some(t=>{const p=panel(t);return p&&more.contains(p)&&!p.hidden})).map(x=>`<button type="button" data-xv="${x[0]}" class="${x[0]===v?'on':''}">${x[0]}</button>`).join('')}
+g('xChips').onclick=e=>{const v=e.target.dataset.xv;if(v){xView(v);scrollTo(0,more.getBoundingClientRect().top+scrollY-10)}};
+
+// 9. Comprar y Vender: formulario corto; lo demás en "Más datos".
+for(const k of['b','s']){const d=document.createElement('details');d.className='when axMore';d.innerHTML='<summary>➕ Más datos: fecha, cliente y nota'+(k==='b'?', comisión de Binance':'')+'</summary>';
+  g(k+'Prev').before(d);d.append(...[k==='b'&&g('bFeeQ').closest('label'),g(k+'Date').closest('details'),g(k+'Who').closest('label'),g(k+'Note').closest('label')].filter(Boolean))}
+
+// 8. Historial: sin la lista repetida, filtros, detalle al tocar y menú ⋯.
+g('det').closest('.panel').hidden=true;
+g('list').insertAdjacentHTML('beforebegin','<div class="axChips" id="hChips"><button type="button" data-ht="a" class="on">Todo</button><button type="button" data-ht="b">Compras</button><button type="button" data-ht="s">Ventas</button><select id="hDate" style="min-height:0;padding:7px 10px;border-radius:999px;width:auto"><option value="all">Todas las fechas</option><option value="1">Hoy</option><option value="7">7 días</option><option value="30">30 días</option><option value="m">Este mes</option><option value="pm">Mes pasado</option></select></div>');
+let HT='a';window.axHF=x=>{if(HT==='b'&&!x.buy)return false;if(HT==='s'&&(x.buy||x.tr))return false;const v=g('hDate').value;if(v==='all')return true;const t=new Date(x.t),n0=new Date(),d0=new Date(n0.getFullYear(),n0.getMonth(),n0.getDate());
+  if(v==='m')return t>=new Date(n0.getFullYear(),n0.getMonth(),1);if(v==='pm')return t>=new Date(n0.getFullYear(),n0.getMonth()-1,1)&&t<new Date(n0.getFullYear(),n0.getMonth(),1);return t>=new Date(d0-(+v-1)*864e5)};
+g('hChips').onclick=e=>{const v=e.target.dataset.ht;if(!v)return;HT=v;for(const b of g('hChips').querySelectorAll('button'))b.classList.toggle('on',b.dataset.ht===v);window.histN=150;render()};g('hDate').onchange=()=>{window.histN=150;render()};
+const rowL=(a,b,c)=>`<div class="row"><span>${a}</span><b class="${c||''}">${b}</b></div>`;
+function opDetail(id){const E=!!window.AXT?.me?.boss,pct=+window.AXT?.me?.pct||0;
+  if(id[0]==='L'){const l=lotOf(id);if(!l)return'';return rowL('Compraste',qf(l.qty)+' a '+fmt(l.price))+rowL('Pagaste',money(l.qty*l.price+(l.fee||0)))+(l.fee?rowL('Cargos',money(l.fee)):'')+rowL('Costo por 1 '+A,fmt(unit(l)))+rowL('Te quedan',qf(rem(l)))}
+  const x=B.sales.find(s=>s.id===id);if(!x||x.tr)return'';const c=cost(x),pr=profit(x);
+  return rowL('Vendiste',qf(x.qty)+' a '+fmt(x.price))+rowL('Cobraste',money(x.amt))+(x.fee?rowL('Cargos',money(x.fee)):'')+(x.feeQ?rowL('Comisión de Binance',qf(x.feeQ)):'')+
+    (E?rowL(`Tu comisión (${fmt(pct,0)}%)`,money(Math.max(0,pr)*pct/100),'up'):rowL('Te costaron',money(c))+rowL('Ganancia',money(pr)+(c?` (${fmt(pr/c*100)}%)`:''),pr>=0?'up':'dn')+`<small>Salió de: ${x.alloc.map(([i,q])=>{const l=lotOf(i);return esc(lab(i))+' '+qf(q)+(l?' a '+fmt(unit(l)):'')}).join(' · ')}</small>`)}
+g('list').addEventListener('click',e=>{const t=e.target;if(t.closest('.dots')){const m=t.closest('.dots').nextElementSibling;m.hidden=!m.hidden;return}
+  if(t.closest('button,a,input,select'))return;const r=t.closest('[data-op]');if(!r)return;const box=r.querySelector('.opd');if(box){box.remove();return}
+  r.firstElementChild.insertAdjacentHTML('beforeend',`<div class="opd out">${opDetail(r.dataset.op)||'<small>Sin detalle.</small>'}</div>`)});
+g('list').insertAdjacentHTML('beforebegin','<small id="hTip">Toca una operación para ver su detalle. Editar y Borrar están en ⋯.</small>');
+
+// ---------- Depósitos de empleados con comprobante
+const stTxt=d=>d.st==='ok'?'<span class="up">✅ Confirmado</span>':d.st==='no'?`<span class="dn">❌ Rechazado${d.why?': '+esc(d.why):''}</span>`:'<span style="color:#f0b90b">⏳ Pendiente de confirmar</span>';
+const info=d=>[when(d.at),d.bank&&'🏦 '+esc(d.bank),d.ref&&'ref '+esc(d.ref),d.note&&esc(d.note)].filter(Boolean).join(' · ');
+function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{let w=im.width,h=im.height,s=Math.min(1,1400/Math.max(w,h)),q=.72,out='';
+  const c=document.createElement('canvas');for(let i=0;i<8;i++){c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);if(out.length<=400000)break;if(q>.45)q-=.1;else s*=.8}
+  URL.revokeObjectURL(u);out.length<=400000?ok(out):no(Error('La foto es muy grande.'))};im.onerror=()=>{URL.revokeObjectURL(u);no(Error('No pude abrir la foto.'))};im.src=u})}
+const loc=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16);
+// Empleado: sube el comprobante
+g('myData').insertAdjacentHTML('afterend',`<div id="depE"><h2 style="margin-top:14px">Depósitos al dueño</h2><small>Cuando deposites pesos al dueño, sube el comprobante. Queda pendiente hasta que él lo confirme; mientras tanto sigue contando en "Pendiente por entregar".</small>
+<input type="file" accept="image/*" id="depF" hidden><button type="button" class="go" id="depB" style="margin-top:8px">📷 Subir comprobante de depósito</button><div id="depForm"></div><div id="depList"></div></div>`);
+let DIMG='';g('depB').onclick=()=>g('depF').click();
+g('depF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const o=g('depForm');o.innerHTML='<div class="out"><small>Leyendo el comprobante…</small></div>';
+  try{const[img,r]=await Promise.all([shrink(f),window.axReadRecibo?window.axReadRecibo(f,p=>{const s=o.querySelector('small');if(s)s.textContent='Leyendo… '+Math.round(p*100)+'%'}).catch(()=>({})):{}]);DIMG=img;
+    o.innerHTML=`<div class="out dep"><b>Revisa y envía</b><label>Monto depositado (${F})<input id="dV" inputmode="decimal" value="${r.amt||''}"></label><label>Fecha y hora del depósito<input id="dAt" type="datetime-local" value="${loc(r.date||new Date())}"></label><label>Banco<input id="dBank" value="${esc(r.bank||'')}"></label><label>Referencia<input id="dRef" value="${esc(r.ref||'')}"></label><label>Nota<input id="dNote" maxlength="120"></label><img src="${img}" alt="Comprobante"><small>${r.amt?'Leí el monto del comprobante: revisa que esté bien.':'No pude leer el monto: escríbelo.'} El dueño verá esta foto.</small><div class="row" style="margin-top:8px"><button type="button" class="go" id="dSend">Enviar al dueño</button><button type="button" id="dCancel">Cancelar</button></div></div>`;
+    g('dCancel').onclick=()=>{o.innerHTML='';DIMG=''};
+    g('dSend').onclick=async()=>{const v=n(g('dV').value);if(!(v>0))return alert('Escribe el monto.');const b=g('dSend');b.disabled=true;b.textContent='Enviando…';
+      try{await window.axApi('dep','POST',{v,at:new Date(g('dAt').value).toISOString(),bank:g('dBank').value.trim(),ref:g('dRef').value.trim(),note:g('dNote').value.trim(),img:DIMG});o.innerHTML='<div class="out up">✅ Enviado. Queda pendiente hasta que el dueño lo confirme.</div>';DIMG='';await window.axMe?.();depE()}
+      catch(err){alert(err.message);b.disabled=false;b.textContent='Enviar al dueño'}}}
+  catch(err){o.innerHTML=`<div class="out dn">${esc(err.message)}</div>`}};
+function depE(){const me=window.AXT?.me,on=!!me?.boss;g('depE').hidden=!on;if(!on)return;const d=(me.deps||[]).slice().reverse(),pend=d.filter(x=>x.st==='pend');
+  g('depList').innerHTML=(pend.length?`<div class="out">En revisión: <b>${money(S(pend,x=>x.v))}</b> (${pend.length}). Todavía cuenta como pendiente por entregar.</div>`:'')+(d.slice(0,10).map(x=>`<div class="li"><div class="row"><span>${info(x)}</span><b>${money(x.v)}</b></div><small>${stTxt(x)}</small></div>`).join('')||'<small>Todavía no subiste comprobantes.</small>')}
+// Dueño: confirma o rechaza
+g('tSum').insertAdjacentHTML('afterend','<div id="depO"></div>');
+function depO(){const T=window.AXT,on=!!T?.me&&!T.me.boss&&!!T.team;const box=g('depO');if(!on){box.innerHTML='';return}
+  const names=Object.fromEntries((T.team.emps||[]).map(e=>[e.user,e.name||e.user])),all=(T.team.deps||[]).slice().reverse(),pend=all.filter(x=>x.st==='pend'),done=all.filter(x=>x.st!=='pend').slice(0,15);
+  if(!all.length){box.innerHTML='';return}
+  box.innerHTML=`<h2 style="margin-top:14px">Depósitos por confirmar (${pend.length})</h2>`+(pend.length?`<small>No se acreditan hasta que toques "Depósito confirmado". Mientras tanto siguen como pendiente por entregarte: ${money(S(pend,x=>x.v))}.</small>`:'<small>No hay depósitos esperando.</small>')+
+    pend.map(x=>`<div class="bk dep"><div class="row"><b>👤 ${esc(names[x.u]||x.u)}</b><b>${money(x.v)}</b></div><small>Depositó: ${info(x)} · subido ${when(x.t)}</small><div id="dImg${x.id}"></div><div class="row" style="margin-top:8px"><button type="button" data-dv="${x.id}">🧾 Ver comprobante</button><button type="button" data-dok="${x.id}" data-u="${esc(x.u)}" style="color:#0ecb81">✅ Depósito confirmado</button><button type="button" data-dno="${x.id}" data-u="${esc(x.u)}" style="color:#f6465d">❌ Rechazar</button></div></div>`).join('')+
+    (done.length?`<details class="when"><summary>Revisados (${done.length})</summary>${done.map(x=>`<div class="li"><div class="row"><span>👤 ${esc(names[x.u]||x.u)} · ${info(x)}</span><b>${money(x.v)}</b></div><small>${stTxt(x)} <button type="button" data-dv="${x.id}" style="min-height:0;padding:2px 8px">🧾</button></small><div id="dImg${x.id}"></div></div>`).join('')}</details>`:'')}
+g('depO').addEventListener('click',async e=>{const d=e.target.dataset,T=window.AXT;
+  if(d.dv){const box=g('dImg'+d.dv);if(box.innerHTML){box.innerHTML='';return}box.innerHTML='<small>Cargando…</small>';try{const r=await window.axApi('dep?id='+encodeURIComponent(d.dv));box.innerHTML=/^data:image\/jpeg;base64,/.test(r.img||'')?`<img src="${r.img}" alt="Comprobante">`:'<small>No se encontró la foto.</small>'}catch(err){box.innerHTML=`<small class="dn">${esc(err.message)}</small>`}}
+  if(d.dok||d.dno){const id=d.dok||d.dno,x=(T.team.deps||[]).find(y=>y.id===id),nm=(T.team.emps||[]).find(y=>y.user===d.u)?.name||d.u;if(!x)return;let note='';
+    if(d.dok){if(!confirm(`¿Te llegaron ${money(x.v)} de ${nm}? Se le acredita como pesos entregados.`))return}else{note=prompt('¿Por qué lo rechazas? (ej. no me llegó, monto distinto)');if(note===null)return}
+    try{await window.axApi('team','POST',{op:'dep',user:d.u,id,ok:!!d.dok,note});await window.axLoadTeam?.()}catch(err){alert(err.message)}}});
+new MutationObserver(depO).observe(g('tList'),{childList:true});new MutationObserver(depE).observe(g('myData'),{childList:true});
+
+// Cada vez que la app se dibuja.
+const R0=render;render=function(){R0.apply(this,arguments);try{wForm();xView(LS.ax_more||'Todo');if(edit)for(const d of document.querySelectorAll('.axMore'))d.open=true;depE();depO()}catch(e){console.error(e)}};
+render();
+})();
+</script>
+</body></html>

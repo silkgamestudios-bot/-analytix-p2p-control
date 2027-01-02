@@ -1,11 +1,81 @@
-ANALYTIX P2P v34 · Silk Software
+ANALYTIX P2P v35 · Silk Software
 ==================================
-ARREGLO DE LA v34: TRAER ÓRDENES DE BINANCE
+ARCHIVOS QUE CAMBIAN EN ESTE ZIP: index.html, server.js, sw.js, LEEME.txt (súbelos los 4 juntos)
+
+NUEVO: DEPÓSITOS DE EMPLEADOS CON COMPROBANTE
+- El empleado, en Más → Mi trabajo → "Depósitos al dueño", toca "📷 Subir comprobante de depósito".
+  La app lee el monto, la fecha, el banco y la referencia (él revisa y corrige) y lo envía con la foto.
+- Queda "⏳ Pendiente de confirmar". Mientras tanto NO se le acredita: sigue contando como pendiente
+  por entregar.
+- Tú lo ves en Más → Mi equipo → "Depósitos por confirmar": "🧾 Ver comprobante", "✅ Depósito
+  confirmado" o "❌ Rechazar" con el motivo. Al confirmar se anota solo como "Me entregó pesos".
+- No deja subir dos veces la misma referencia ni el mismo monto a la misma hora.
+- Todo queda en la auditoría sellada: subió, confirmado, rechazado.
+- La foto se achica en el celular (máximo unos 300 KB) y se guarda en tu Upstash (clave depimg:<número>).
+  Solo la ven tú y el empleado que la subió. 1,000 fotos ocupan unos 300 MB como mucho.
+
+REVISIÓN COMPLETA (lo que elegiste)
+1. Inicio: los resúmenes (ganancia, USDT, bancos) ahora salen arriba.
+2. ¿A cuánto vendo?: tu costo promedio y el precio mínimo; los lotes en "Ver lotes".
+3. Calculadora de margen cerrada; se abre tocando el título (recuerda cómo la dejaste).
+4. Mercado: botones "📈 Mercado" y "📊 Mis números" (tus velas, recomendaciones, margen y Análisis).
+5. Más: botones arriba para ir a cada parte (Binance, Equipo, Clientes, Reportes, Comisión, Ajustes,
+   Avisos, Cuenta) o ver Todo.
+6. Comisión: se escribe en un solo lugar. En Comprar y Vender sale una línea con "Ponerla" o "Cambiar".
+7. Avisos en su propio bloque (aviso de compra, oportunidades y sonido).
+8. Historial: sin la lista repetida de arriba; filtros Todo / Compras / Ventas y por fecha; toca una
+   operación para ver su detalle (costo, ganancia y de qué lote salió); Editar y Borrar en ⋯.
+9. Comprar y Vender más cortos: fecha, cliente, nota y comisión de Binance en "➕ Más datos".
+10. "Tardas en vender" ahora en días.
+A. Carteras → Otros movimientos ya dice "Monto (DOP)".
+
+ANALYTIX P2P v35 · Silk Software
+==================================
+NUEVO: VELAS Y RECOMENDACIONES CON TUS PROPIAS OPERACIONES (no con el mercado)
+Está en Mercado, debajo de "Tus operaciones contra el mercado". Usa solo tus compras y ventas
+reales (las que anotas y las que trae "Importar de Binance"). No cuenta recargas a empleados ni
+recargas recibidas. Como tus operaciones se guardan sin vencer, sirve para comparar meses.
+- Tus velas: elige "Tus compras", "Tus ventas", "Compras y ventas" (precio medio de cada lado)
+  o "Tu ganancia", y el tiempo: por hora, por día, por semana o por mes. Cada vela junta tus
+  operaciones de ese periodo (abre, alto, bajo, cierra); abajo, la cantidad de USDT. Toca una vela
+  para ver el detalle con la ganancia y el margen de ese periodo.
+- Si tienes equipo: escoges "Solo yo", "Yo y mi equipo" o un empleado. Las ventas de empleados
+  cuentan la ganancia después de su comisión.
+- Recomendaciones: mejor día de la semana y horas para comprar y para vender, qué parte del mes
+  (del 1 al 5, del 6 al 10... del 26 al fin) te salió mejor, y qué día dejan más margen tus ventas.
+  Cada precio se compara con el promedio de tus operaciones de esa misma semana, para que la
+  subida o bajada del dólar no engañe. Empieza con 8 operaciones de un lado en 5 días distintos y
+  dice "preliminar" hasta tener 4 semanas.
+- Tu margen real: ganancia y margen por mes (con la diferencia contra el mes anterior) y de los
+  últimos 14 días con ventas. Se calcula igual que en Historial: cobrado − cargos − costo.
+- El empleado solo ve las velas y recomendaciones de sus ventas, sin ganancia.
+- No usa librerías nuevas: usa el mismo gráfico que ya trae la app.
+- Confianza: cada recomendación dice en cuántas compras, ventas y días se basa. Menos de 2 semanas:
+  "pocos datos todavía"; de 2 a 6 semanas: "confianza media"; desde 6 semanas: "buena confianza".
+  Para comparar meses: confianza media desde 3 meses con ventas y buena desde 6.
+
+NUEVO: LEER UN COMPROBANTE
+- En Comprar y en Vender, arriba: "📷 Leer comprobante". Eliges la foto o captura de la
+  transferencia y la app lee el monto en pesos, la fecha y hora, el banco, la referencia y el cargo.
+  Si es una captura de Binance con USDT y precio, también los lee.
+- Rellena el formulario y te muestra lo que leyó. NO guarda nada: tú revisas, corriges y tocas
+  "Guardar compra" o "Guardar venta".
+- Se lee dentro de tu celular con Tesseract (gratis). La foto no se sube a ningún servidor ni se
+  guarda. La primera vez baja el lector desde cdn.jsdelivr.net (unos 5 MB); luego queda guardado.
+- El banco se elige solo si ya está en tus Carteras con un nombre parecido. El precio por 1 USDT lo
+  pones tú si el comprobante no lo trae. El cargo se usa solo si no tienes una comisión guardada.
+
+
+ANALYTIX P2P v35 · Silk Software
+==================================
+ARREGLO DE LA v34-v35: TRAER ÓRDENES DE BINANCE
 - Si entras con Google, BINANCE_P2P_USER puede ser tu correo de Google (en minúsculas).
   Sal de la app y vuelve a entrar con Google una vez, para que el servidor guarde tu correo.
 - Si BINANCE_P2P_USER no coincide, Más → "Importar de Binance" ya no desaparece: te dice cuál es
   tu usuario para ponerlo en Render.
 - Más → Tu cuenta: tu código para Render con botón "Copiar código".
+- Más → Tu cuenta → "Tus apodos de Binance": tus anuncios y los de tu equipo salen resaltados con ⭐
+  y su puesto (#1, #2…) en la lista de anuncios. El servidor ahora manda los primeros 40 anuncios.
 ARCHIVOS QUE CAMBIAN: index.html, server.js, sw.js, LEEME.txt
 
 ANALYTIX P2P v33 · Silk Software

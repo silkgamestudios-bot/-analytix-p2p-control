@@ -35,7 +35,7 @@ async function side(asset,fiat,tradeType,bank,type){
   const banks={};
   for(const{adv:a,advertiser:u={}}of v)for(const m of a.tradeMethods||[]){const k=m.tradeMethodName||m.identifier;if(!k)continue;
     const b=banks[k]??={p:num(a.price),n:0,id:String(m.identifier||''),who:String(u.nickName||'Anunciante').slice(0,30),u:String(u.userNo||''),min:num(a.minSingleTransAmount)};b.n++}
-  return{banks,ads:v.slice(0,10).map(({adv:a,advertiser:u={}})=>({n:String(u.nickName||'Anunciante').slice(0,30),u:String(u.userNo||''),p:num(a.price),min:num(a.minSingleTransAmount),max:num(a.dynamicMaxSingleTransAmount||a.maxSingleTransAmount),qty:num(a.surplusAmount),pay:(a.tradeMethods||[]).map(m=>m.tradeMethodName||m.identifier).filter(Boolean).slice(0,3).join(', '),orders:num(u.monthOrderCount),rate:num(u.monthFinishRate)})),price:s[Math.floor(s.length/2)],best:s[0],vol:Math.round(top.reduce((t,x)=>t+num(x.adv.surplusAmount),0))};
+  return{banks,ads:v.slice(0,40).map(({adv:a,advertiser:u={}})=>({n:String(u.nickName||'Anunciante').slice(0,30),u:String(u.userNo||''),p:num(a.price),min:num(a.minSingleTransAmount),max:num(a.dynamicMaxSingleTransAmount||a.maxSingleTransAmount),qty:num(a.surplusAmount),pay:(a.tradeMethods||[]).map(m=>m.tradeMethodName||m.identifier).filter(Boolean).slice(0,3).join(', '),orders:num(u.monthOrderCount),rate:num(u.monthFinishRate)})),price:s[Math.floor(s.length/2)],best:s[0],vol:Math.round(top.reduce((t,x)=>t+num(x.adv.surplusAmount),0))};
 }
 // Historial permanente en Upstash (el disco de Render Free se borra). Claves: variables de entorno.
 const DB=process.env.UPSTASH_REDIS_REST_URL,TOKEN=process.env.UPSTASH_REDIS_REST_TOKEN,hist=new Map(),MAX=8640,last={},started=Date.now(); // 30 días
@@ -283,7 +283,7 @@ async function account(req,res,p){
       if(!rec?.boss){const t=unpack(await kv('GET','team:'+u))||{emps:{}},em=u.startsWith('g:')?String(await kv('GET','gmail:'+u)||''):'';return out(200,{user:u,boss:null,emps:Object.keys(t.emps||{}).length,code:em||u})}
       const t=unpack(await kv('GET','team:'+rec.boss))||{emps:{},pays:[],funds:[]},e=(t.emps||{})[u]||{};
       const all=[...(t.pays||[]),...(t.funds||[])].filter(x=>x.u===u);
-      return out(200,{user:u,boss:rec.boss,name:e.name||u,pct:Number(e.pct)||0,pays:(t.pays||[]).filter(x=>x.u===u&&!x.void),funds:(t.funds||[]).filter(x=>x.u===u&&!x.void),voided:all.filter(x=>x.void)});
+      return out(200,{user:u,boss:rec.boss,name:e.name||u,pct:Number(e.pct)||0,deps:(t.deps||[]).filter(x=>x.u===u).slice(-60),pays:(t.pays||[]).filter(x=>x.u===u&&!x.void),funds:(t.funds||[]).filter(x=>x.u===u&&!x.void),voided:all.filter(x=>x.void)});
     }
     if(p==='/api/ack'&&req.method==='POST'){
       if(!rec?.boss)return out(403,{error:'Esto lo usa el empleado.'});
@@ -292,6 +292,24 @@ async function account(req,res,p){
         const x=[...t.pays,...t.funds].find(x=>x.id===q.id&&x.u===u&&!x.void);if(!x)return out(404,{error:'No encontrado'});
         x.ack={t:new Date().toISOString(),ok,note};await kv('SET',key,pack(t));
         await audit(rec.boss,u,ok?'confirma':'reclama',{u,id:x.id,tipo:x.kind?'recarga':x.k==='got'?'entrega':'pago',qty:x.qty,v:x.v,note});out(200,{ok:true})});
+      locks.set(key,job);return await job}
+    // v35: el empleado sube el comprobante de un depósito al dueño. Queda pendiente hasta que el dueño lo confirme.
+    if(p==='/api/dep'&&req.method==='GET'){
+      const id=String(new URL(req.url,'http://x').searchParams.get('id')||''),own=rec?.boss||u,t=unpack(await kv('GET','team:'+own))||{},d=(t.deps||[]).find(x=>x.id===id);
+      if(!d||(rec?.boss&&d.u!==u))return out(404,{error:'No encontrado'});return out(200,{img:await kv('GET','depimg:'+id)||''})}
+    if(p==='/api/dep'&&req.method==='POST'){
+      if(!rec?.boss)return out(403,{error:'Esto lo usa el empleado.'});
+      let q;try{q=await body(req,600000)}catch{return out(413,{error:'La foto es muy grande. Prueba con una captura.'})}
+      const v=Number(q.v),at=Date.parse(q.at),img=String(q.img||''),ref=String(q.ref||'').replace(/[^A-Za-z0-9-]/g,'').slice(0,30),bank=String(q.bank||'').slice(0,40),note=String(q.note||'').slice(0,120);
+      if(!(v>0&&v<1e9))return out(400,{error:'Monto no válido.'});if(isNaN(at)||at>Date.now()+864e5)return out(400,{error:'Fecha no válida.'});
+      if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img)||img.length>450000)return out(400,{error:'Falta la foto del comprobante.'});
+      const key='team:'+rec.boss,job=(locks.get(key)||Promise.resolve()).catch(()=>{}).then(async()=>{const t={emps:{},pays:[],funds:[],deps:[],...(unpack(await kv('GET',key))||{})};t.deps??=[];
+        if(!(u in t.emps))return out(403,{error:'No estás en el equipo.'});
+        if(ref&&t.deps.some(x=>x.ref===ref&&x.st!=='no'))return out(409,{error:'Ese comprobante ya se subió (misma referencia).'});
+        if(t.deps.some(x=>x.u===u&&x.v===v&&Math.abs(Date.parse(x.at)-at)<6e4&&x.st!=='no'))return out(409,{error:'Ya subiste un depósito igual.'});
+        const d={id:newId(),u,t:new Date().toISOString(),at:new Date(at).toISOString(),v,bank,ref,note,st:'pend'};
+        await kv('SET','depimg:'+d.id,img);t.deps.push(d);t.deps=t.deps.slice(-2000);await kv('SET',key,pack(t));
+        await audit(rec.boss,u,'deposito',{u,id:d.id,v,at:d.at,bank,ref});out(200,{ok:true,id:d.id})});
       locks.set(key,job);return await job}
     if(p==='/api/audit'&&req.method==='GET'){
       const own=rec?.boss||u,sp=new URL(req.url,'http://x').searchParams,who=rec?.boss?u:String(sp.get('user')||'').toLowerCase();
@@ -306,7 +324,7 @@ async function account(req,res,p){
       if(req.method==='GET'){const t=await read(),emps=[];
         for(const x of Object.keys(t.emps).slice(0,20)){const r=JSON.parse(await kv('GET','user:'+x)||'null');const bk=CIF?await kv('GET','bkey:'+x):null;let bin=null;if(bk){try{const c=unseal(bk);bin={t:c.t,warn:c.warn||[]}}catch{bin={t:0,broken:true}}}
         emps.push({user:x,...t.emps[x],off:!!r?.off,bin,data:unpack(await kv('GET','data:'+x))||{v:0,data:{}}})}
-        return out(200,{emps,pays:t.pays.filter(x=>!x.void),funds:t.funds.filter(x=>!x.void),voided:[...t.pays,...t.funds].filter(x=>x.void).slice(-300)})}
+        return out(200,{emps,deps:(t.deps||[]).slice(-300),pays:t.pays.filter(x=>!x.void),funds:t.funds.filter(x=>!x.void),voided:[...t.pays,...t.funds].filter(x=>x.void).slice(-300)})}
       if(req.method!=='POST')return out(405,{error:'No permitido'});
       const q=await body(req,6e6),emp=String(q.user||'').trim().toLowerCase(),note=String(q.note||'').slice(0,80);
       const job=(locks.get(key)||Promise.resolve()).catch(()=>{}).then(async()=>{
@@ -328,6 +346,8 @@ async function account(req,res,p){
           if(kind==='usdt'?!(qty>0&&cost>0&&qty<1e9&&cost<1e9):!(v>0&&v<1e9))return out(400,{error:'Monto no válido.'});
           const ft=Date.parse(q.t),tt=ft&&ft<=Date.now()+3e5&&ft>=Date.now()-120*864e5?new Date(ft).toISOString():new Date().toISOString();
           t.funds.push({id:/^\d{10,20}$/.test(q.id)?q.id:newId(),u:emp,t:tt,kind,qty:kind==='usdt'?qty:0,cost:kind==='usdt'?cost:0,v:kind==='dop'?v:qty*cost,pair,note})}
+        else if(q.op==='dep'){t.deps??=[];const d=t.deps.find(x=>x.id===q.id&&x.u===emp);if(!d)return out(404,{error:'No encontrado'});if(d.st!=='pend')return out(409,{error:'Ese depósito ya se revisó.'});
+          d.done=new Date().toISOString();d.by=u;if(q.ok){d.st='ok';t.pays.push({id:newId(),u:emp,t:d.done,v:d.v,note:('Depósito confirmado'+(d.ref?' · ref '+d.ref:'')).slice(0,80),k:'got',dep:d.id,ack:{t:d.done,ok:true,note:'Subió el comprobante'}})}else{d.st='no';d.why=note}}
         else if(q.op==='bkey'){
           if(!CIF)return out(400,{error:'Falta poner CLAVES_CIFRADO en Render para guardar claves de empleados.'});
           const k=String(q.key||'').trim(),sc=String(q.secret||'').trim();if(!/^[A-Za-z0-9]{20,128}$/.test(k)||!/^[A-Za-z0-9]{20,128}$/.test(sc))return out(400,{error:'La clave o el secreto no tienen el formato de Binance.'});
@@ -350,6 +370,7 @@ async function account(req,res,p){
         else if(q.op==='pass')await audit(u,u,'clave_cuenta',{u:emp});
         else if(q.op==='off')await audit(u,u,'cuenta',{u:emp,off:!!q.off});
         else if(q.op==='pay')await audit(u,u,lp.k==='got'?'entrega':'pago',{u:emp,id:lp.id,v:lp.v,note:lp.note});
+        else if(q.op==='dep'){const d=t.deps.find(x=>x.id===q.id);await audit(u,u,d.st==='ok'?'deposito_ok':'deposito_no',{u:emp,id:d.id,v:d.v,ref:d.ref,why:d.why})}
         else if(q.op==='fund')await audit(u,u,'recarga',{u:emp,id:lf.id,kind:lf.kind,qty:lf.qty,cost:lf.cost,v:lf.v,at:lf.t,note:lf.note});
         out(200,{ok:true});
       });
@@ -361,10 +382,10 @@ async function account(req,res,p){
 http.createServer((req,res)=>{
   const route=req.url.split('?')[0];
   if(route==='/api/config')return send(res,200,'application/json',JSON.stringify({google:GID}));
-  if(['/api/register','/api/login','/api/logout','/api/data','/api/google','/api/push','/api/me','/api/team','/api/binance','/api/ack','/api/audit'].includes(route))return account(req,res,route);
+  if(['/api/register','/api/login','/api/logout','/api/data','/api/google','/api/push','/api/me','/api/team','/api/binance','/api/ack','/api/audit','/api/dep'].includes(route))return account(req,res,route);
   if(req.method!=='GET'&&req.method!=='HEAD')return send(res,405,'text/plain','Method not allowed');
   let p=req.url.split('?')[0];
-  if(p==='/healthz'||p==='/api/health')return send(res,200,'application/json',JSON.stringify({ok:true,db,service:'analytix-p2p-control',version:34,binance:!!(BKEY&&BSEC&&BUSER),awakeSince:new Date(started).toISOString(),lastSample:last,timestamp:new Date().toISOString()}));
+  if(p==='/healthz'||p==='/api/health')return send(res,200,'application/json',JSON.stringify({ok:true,db,service:'analytix-p2p-control',version:35,binance:!!(BKEY&&BSEC&&BUSER),awakeSince:new Date(started).toISOString(),lastSample:last,timestamp:new Date().toISOString()}));
   if(p==='/api/p2p'||p==='/api/history'){
     const q=new URLSearchParams(req.url.split('?')[1]),asset=q.get('asset'),fiat=q.get('fiat'),ok=/^[A-Z0-9]{2,6}$/;
     if(!ok.test(asset)||!ok.test(fiat))return send(res,400,'application/json','{"ok":false,"error":"par no válido"}');
